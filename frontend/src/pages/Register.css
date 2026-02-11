@@ -1,0 +1,644 @@
+/* =========================
+   REGISTER PAGE - INTERACTIVE
+========================= */
+
+.register-auth {
+  min-height: 100vh;
+  display: flex;
+  background: linear-gradient(135deg, #e8f4fd 0%, #f0f7ff 50%, #e3f2fd 100%);
+  position: relative;
+}
+
+/* =========================
+   LEFT BRAND PANEL
+========================= */
+.register-brand {
+  flex: 0.25;
+  padding: 4.5rem 5rem;
+  background: linear-gradient(160deg, #0d47a1 0%, #1565c0 45%, #1976d2 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  position: relative;
+  overflow: hidden;
+}
+
+.register-brand .hms-logo {
+  width: 300px;
+  margin-bottom: 1.8rem;
+  transition: transform 0.3s ease;
+}
+
+.register-brand .hms-logo:hover {
+  transform: scale(1.02);
+}
+
+.register-brand p {
+  font-size: 1.05rem;
+  opacity: 0.92;
+  margin-bottom: 3rem;
+}
+
+.register-brand ul {
+  list-style: none;
+}
+
+.register-brand li {
+  font-size: 1.05rem;
+  margin-bottom: 1.3rem;
+  padding-left: 0.3rem;
+  opacity: 0.95;
+  transition: transform 0.2s ease;
+}
+
+.register-brand li:hover {
+  transform: translateX(4px);
+}
+
+/* =========================
+   RIGHT FORM PANEL
+========================= */
+.register-form-panel {
+  flex: 0.85;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  overflow-y: auto;
+}
+
+/* Form Card */
+.register-form-card,
+.register-form-panel form.otp-form {
+  width: 100%;
+  max-width: 520px;
+  padding: 2.5rem 3rem;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 20px 60px rgba(13, 71, 161, 0.12), 0 0 0 1px rgba(25, 118, 210, 0.06);
+  animation: cardEnter 0.4s ease-out;
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.register-form-panel h2 {
+  font-size: 1.75rem;
+  color: #0d47a1;
+  margin-bottom: 0.4rem;
+}
+
+.register-form-panel .subtitle {
+  color: #607d8b;
+  margin-bottom: 1.5rem;
+  font-size: 0.95rem;
+}
+
+.success-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+  display: block;
+}
+
+/* =========================
+   PROGRESS STEPPER
+========================= */
+.form-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin-bottom: 2rem;
+}
+
+.stepper-dot {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #e0e7ef;
+  color: #90a4ae;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: all 0.35s ease;
+}
+
+.stepper-dot.active {
+  background: linear-gradient(135deg, #1565c0, #1976d2);
+  color: white;
+}
+
+.stepper-dot.current {
+  transform: scale(1.15);
+  box-shadow: 0 0 0 4px rgba(25, 118, 210, 0.3);
+}
+
+.stepper-line {
+  width: 60px;
+  height: 4px;
+  background: #e0e7ef;
+  border-radius: 2px;
+  transition: background 0.35s ease;
+}
+
+.stepper-line.active {
+  background: linear-gradient(90deg, #1976d2, #42a5f5);
+}
+
+/* =========================
+   FORM STEPS & ANIMATIONS
+========================= */
+.form-step {
+  min-height: 220px;
+  position: relative;
+}
+
+.form-step-content {
+  animation: slideIn 0.4s ease-out;
+}
+
+.form-step.anim-next .form-step-content {
+  animation: slideInNext 0.4s ease-out;
+}
+
+.form-step.anim-prev .form-step-content {
+  animation: slideInPrev 0.4s ease-out;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slideInNext {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInPrev {
+  from {
+    opacity: 0;
+    transform: translateX(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* =========================
+   ROLE SELECTOR
+========================= */
+.role-selector {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.75rem;
+}
+
+.role-option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 1rem 0.75rem;
+  border: 2px solid #e0e7ef;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.role-option:hover {
+  border-color: #90caf9;
+  background: rgba(25, 118, 210, 0.04);
+}
+
+.role-option.selected {
+  border-color: #1976d2;
+  background: rgba(25, 118, 210, 0.08);
+  box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.2);
+}
+
+.role-option input {
+  display: none;
+}
+
+.role-icon {
+  font-size: 1.5rem;
+}
+
+.role-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #37474f;
+}
+
+@media (max-width: 560px) {
+  .role-selector {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* =========================
+   FORM GROUPS
+========================= */
+.form-group {
+  margin-bottom: 1.25rem;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #37474f;
+  margin-bottom: 0.5rem;
+}
+
+.form-group label .hint {
+  font-weight: 400;
+  color: #90a4ae;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+/* Inputs */
+.register-form-panel input,
+.register-form-panel textarea,
+.register-form-panel select {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 2px solid #e0e7ef;
+  font-size: 0.95rem;
+  font-family: inherit;
+  transition: all 0.25s ease;
+}
+
+.register-form-panel input:focus,
+.register-form-panel textarea:focus,
+.register-form-panel select:focus {
+  outline: none;
+  border-color: #1976d2;
+  box-shadow: 0 0 0 4px rgba(25, 118, 210, 0.15);
+}
+
+.register-form-panel input.valid {
+  border-color: #2e7d32;
+}
+
+.register-form-panel input.invalid {
+  border-color: #c62828;
+  animation: shake 0.4s ease;
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+/* Input with feedback icon */
+.input-with-feedback {
+  position: relative;
+}
+
+.input-with-feedback input {
+  padding-right: 42px;
+}
+
+.feedback-icon {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 1rem;
+  font-weight: bold;
+}
+
+.feedback-icon.valid {
+  color: #2e7d32;
+}
+
+.feedback-icon.invalid {
+  color: #c62828;
+}
+
+/* Password field with toggle */
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  padding-right: 48px;
+}
+
+.toggle-pw {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.2rem;
+  padding: 4px;
+  opacity: 0.7;
+  transition: opacity 0.2s;
+}
+
+.toggle-pw:hover {
+  opacity: 1;
+}
+
+/* Password strength */
+.password-strength {
+  margin-top: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.strength-bar {
+  flex: 1;
+  height: 6px;
+  background: #e0e7ef;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.strength-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease, background 0.3s ease;
+  background: linear-gradient(90deg, #e53935, #fb8c00, #fdd835, #43a047, #1b5e20);
+}
+
+.strength-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  min-width: 70px;
+}
+
+.strength-label.s1 { color: #e53935; }
+.strength-label.s2 { color: #fb8c00; }
+.strength-label.s3 { color: #f9a825; }
+.strength-label.s4 { color: #43a047; }
+.strength-label.s5 { color: #1b5e20; }
+
+/* =========================
+   FILE UPLOAD ZONE
+========================= */
+.file-upload-zone {
+  border: 2px dashed #cfd8dc;
+  border-radius: 12px;
+  padding: 1rem;
+  transition: all 0.25s ease;
+  cursor: pointer;
+}
+
+.file-upload-zone:hover {
+  border-color: #1976d2;
+  background: rgba(25, 118, 210, 0.04);
+}
+
+.file-input-hidden {
+  display: none;
+}
+
+.file-upload-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 100px;
+  cursor: pointer;
+  color: #607d8b;
+  font-size: 0.9rem;
+}
+
+.file-upload-label .upload-icon {
+  font-size: 2rem;
+  margin-bottom: 0.5rem;
+}
+
+.file-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.file-preview img {
+  width: 80px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.file-name {
+  font-size: 0.8rem;
+  color: #37474f;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* =========================
+   FORM ACTIONS
+========================= */
+.form-actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.btn-primary {
+  padding: 14px 28px;
+  background: linear-gradient(135deg, #1565c0, #1976d2);
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  min-width: 140px;
+}
+
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(25, 118, 210, 0.4);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn-primary:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  padding: 12px 24px;
+  background: transparent;
+  color: #607d8b;
+  border: 2px solid #cfd8dc;
+  border-radius: 10px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.btn-secondary:hover {
+  border-color: #1976d2;
+  color: #1976d2;
+}
+
+/* Error Message */
+.register-form-panel .error-message {
+  background: #ffebee;
+  color: #c62828;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-bottom: 1.25rem;
+  font-size: 0.9rem;
+  border-left: 4px solid #c62828;
+  animation: shake 0.4s ease;
+}
+
+/* Footer Link */
+.register-form-panel .form-footer {
+  text-align: center;
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #eceff1;
+  color: #607d8b;
+  font-size: 0.95rem;
+}
+
+.register-form-panel .form-footer a {
+  color: #1565c0;
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.2s;
+}
+
+.register-form-panel .form-footer a:hover {
+  color: #0d47a1;
+  text-decoration: underline;
+}
+
+/* Login page - shared footer links layout */
+.auth-links {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.auth-login-card .btn-primary {
+  width: 100%;
+}
+
+/* =========================
+   OTP FORM
+========================= */
+.register-form-panel .otp-form {
+  animation: cardEnter 0.4s ease-out;
+}
+
+.register-form-panel .otp-notice {
+  background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+  color: #1565c0;
+  padding: 14px 18px;
+  border-radius: 12px;
+  margin-bottom: 1.5rem;
+  font-size: 0.95rem;
+}
+
+.register-form-panel .otp-input {
+  width: 100%;
+  padding: 18px 24px;
+  letter-spacing: 0.6em;
+  font-size: 1.5rem;
+  text-align: center;
+  margin-bottom: 1.5rem;
+  border-radius: 12px;
+  border: 2px solid #e0e7ef;
+  transition: all 0.25s ease;
+}
+
+.register-form-panel .otp-input:focus {
+  border-color: #1976d2;
+  box-shadow: 0 0 0 4px rgba(25, 118, 210, 0.2);
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+@media (max-width: 900px) {
+  .register-auth {
+    flex-direction: column;
+  }
+
+  .register-brand {
+    align-items: center;
+    text-align: center;
+    padding: 3rem 2rem;
+  }
+
+  .register-brand .hms-logo {
+    width: 200px;
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .register-form-card,
+  .register-form-panel form.otp-form {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .form-actions {
+    flex-direction: column-reverse;
+  }
+
+  .btn-primary,
+  .btn-secondary {
+    width: 100%;
+  }
+}

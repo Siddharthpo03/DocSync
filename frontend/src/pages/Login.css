@@ -1,0 +1,184 @@
+/* =========================
+   RESET
+========================= */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+  }
+  
+  /* =========================
+     MAIN LAYOUT
+  ========================= */
+  .hms-auth {
+    min-height: 100vh;
+    display: flex;
+    background: #f4f9ff;
+  }
+  
+  /* =================================================
+     🔵 BLUE SECTION — FULL CONTROL ZONE
+  ================================================= */
+  .hms-brand {
+    /* 🔹 WIDTH CONTROL */
+    flex: 0.25;               /* increase = wider blue */
+    /* try: 1, 1.2, 1.4 */
+  
+    /* 🔹 SPACING */
+    padding: 4.5rem 5rem;
+  
+    /* 🔹 BACKGROUND (CHANGE COLORS HERE) */
+    background: linear-gradient(
+      160deg,                /* direction */
+      #0d47a1 0%,            /* dark top */
+      #1565c0 45%,           /* mid */
+      #1976d2 100%           /* light bottom */
+    );
+  
+    /* 🔹 TEXT COLOR */
+    color: #ffffff;
+  
+    /* 🔹 CONTENT ALIGNMENT */
+    display: flex;
+    flex-direction: column;
+    justify-content: center; /* center vertically */
+    align-items: flex-start; /* left align */
+  
+    position: relative;
+    overflow: hidden;
+  }
+  
+  /* =========================
+     LOGO CONTROL
+  ========================= */
+  .hms-logo {
+    width: 300px;              /* logo size */
+    margin-bottom: 1.8rem;
+  }
+  
+  /* =========================
+     TAGLINE
+  ========================= */
+  .hms-brand p {
+    font-size: 1.05rem;
+    opacity: 0.92;
+    margin-bottom: 3rem;
+  }
+  
+  /* =========================
+     FEATURE LIST
+  ========================= */
+  .hms-brand ul {
+    list-style: none;
+  }
+  
+  .hms-brand li {
+    font-size: 1.05rem;
+    margin-bottom: 1.3rem;
+    padding-left: 0.3rem;
+  }
+  
+  /* =================================================
+     RIGHT LOGIN PANEL
+  ================================================= */
+  .hms-login {
+    flex: 0.85;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  
+  /* LOGIN CARD */
+  .hms-login form {
+    width: 420px;
+    padding: 3rem;
+    border-radius: 18px;
+    background: #ffffff;
+    box-shadow: 0 25px 50px rgba(0,0,0,0.15);
+  }
+  
+  /* TEXT */
+  .hms-login h2 {
+    font-size: 1.9rem;
+    color: #0d47a1;
+  }
+  
+  .subtitle {
+    color: #607d8b;
+    margin-bottom: 2rem;
+  }
+  
+  /* INPUTS */
+  .hms-login input {
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 1.3rem;
+    border-radius: 8px;
+    border: 1.5px solid #cfd8dc;
+  }
+  
+  .hms-login input:focus {
+    outline: none;
+    border-color: #1976d2;
+  }
+  
+  /* PASSWORD */
+  .password-wrapper {
+    position: relative;
+  }
+  
+  .password-wrapper span {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    cursor: pointer;
+  }
+  
+  /* BUTTON */
+  .hms-login button {
+    width: 100%;
+    padding: 14px;
+    background: linear-gradient(135deg, #1565c0, #1976d2);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  
+  /* ERROR */
+  .error-box {
+    background: #ffebee;
+    color: #c62828;
+    padding: 12px 16px;
+    border-radius: 8px;
+    margin-bottom: 1.3rem;
+    font-size: 0.9rem;
+  }
+
+  /* LINKS */
+  .links {
+    display: flex;
+    justify-content: space-between;
+    
+    margin-top: 1.2rem;
+  }
+  
+  /* =========================
+     RESPONSIVE CONTROL
+  ========================= */
+  @media (max-width: 900px) {
+    .hms-auth {
+      flex-direction: column;
+    }
+  
+    .hms-brand {
+      align-items: center;
+      text-align: center;
+      padding: 3rem;
+    }
+  }
+  

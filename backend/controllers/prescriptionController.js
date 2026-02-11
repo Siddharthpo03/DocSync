@@ -1,0 +1,57 @@
+const Prescription = require('../models/Prescription');
+const Medicine = require('../models/Medicine');
+const User = require('../models/User');
+const { sequelize } = require('../config/database');
+
+exports.listForUser = async (req, res) => {
+  const prescriptions = await Prescription.findAll({
+    where: { studentId: req.user.id },
+    include: [{ model: User, as: 'doctor', attributes: ['name'] }]
+  });
+  res.json(prescriptions);
+};
+
+exports.create = async (req, res) => {
+  const { appointmentId, medicines, notes } = req.body;
+  // Validate stock
+  for (const m of medicines) {
+    if (m.medicineId) {
+      const med = await Medicine.findByPk(m.medicineId);
+      if (!med) return res.status(400).json({ message: `Medicine not found: ${m.name}` });
+      if (med.quantity <= 0) return res.status(400).json({ message: `Out of stock: ${med.name}` });
+    }
+  }
+  const pres = await Prescription.create({
+    appointmentId,
+    doctorId: req.user.id,
+    studentId: req.body.studentId,
+    medicines,
+    notes,
+  });
+  res.json(pres);
+};
+
+exports.sendToPharmacy = async (req, res) => {
+  const t = await sequelize.transaction();
+  try {
+    const pres = await Prescription.findByPk(req.params.id, { transaction: t });
+    if (!pres) {
+      await t.rollback();
+      return res.status(404).json({ message: 'Prescription not found' });
+    }
+    // decrement stock
+    for (const line of pres.medicines) {
+      if (line.medicineId) {
+        const med = await Medicine.findByPk(line.medicineId, { transaction: t });
+        med.quantity = Math.max(0, med.quantity - 1);
+        await med.save({ transaction: t });
+      }
+    }
+    await pres.update({ sentToPharmacy: true }, { transaction: t });
+    await t.commit();
+    res.json({ message: 'Sent to pharmacy', prescription: pres });
+  } catch (err) {
+    await t.rollback();
+    res.status(500).json({ message: 'Error sending to pharmacy', error: err.message });
+  }
+};
