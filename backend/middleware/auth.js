@@ -24,4 +24,19 @@ function permit(...roles) {
   };
 }
 
-module.exports = { auth, permit };
+async function optionalAuth(req, res, next) {
+  const header = req.headers.authorization;
+  if (!header) return next();
+  const token = header.split(' ')[1];
+  if (!token) return next();
+  try {
+    const payload = jwt.verify(token, process.env.JWT_SECRET);
+    const user = await User.findByPk(payload.id);
+    if (user) req.user = user;
+  } catch {
+    // token invalid — continue without user
+  }
+  next();
+}
+
+module.exports = { auth, permit, optionalAuth };

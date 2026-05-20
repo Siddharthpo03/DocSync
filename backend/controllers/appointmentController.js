@@ -35,7 +35,7 @@ exports.book = async (req, res) => {
 exports.listForUser = async (req, res) => {
   const appts = await Appointment.findAll({
     where: { studentId: req.user.id },
-    include: [{ model: Doctor, include: [{ model: User, attributes: ['name'] }] }]
+    include: [{ model: Doctor, include: [{ model: User, attributes: ['id', 'name'] }] }]
   });
   res.json(appts);
 };

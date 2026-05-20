@@ -9,6 +9,8 @@ if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
 
 const sequelize = require('./config/database');
 require('./models/AccountExtensionRequest');
+require('./models/Referral');
+require('./models/AmbulanceRequest');
 require('./utils/cron');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
@@ -17,7 +19,9 @@ const appointmentRoutes = require('./routes/appointments');
 const prescriptionRoutes = require('./routes/prescriptions');
 const medicineRoutes = require('./routes/medicines');
 const certificateRoutes = require('./routes/certificates');
+const referralRoutes = require('./routes/referrals');
 const adminRoutes = require('./routes/admin');
+const ambulanceRoutes = require('./routes/ambulance');
 
 const app = express();
 const allowedOrigins = [
@@ -42,7 +46,9 @@ app.use('/api/appointments', appointmentRoutes);
 app.use('/api/prescriptions', prescriptionRoutes);
 app.use('/api/medicines', medicineRoutes);
 app.use('/api/certificates', certificateRoutes);
+app.use('/api/referrals', referralRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/ambulance', ambulanceRoutes);
 
 const PORT = process.env.PORT || 5000;
 

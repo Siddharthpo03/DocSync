@@ -1,4 +1,4 @@
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
@@ -23,10 +23,10 @@ function generateOTP() {
 
 exports.register = async (req, res) => {
   const { email } = req.body;
-  const allowedDomains = ['nitw.ac.in', 'student.nitw.ac.in'];
+  const allowedDomains = ['nitw.ac.in', 'student.nitw.ac.in', 'gmail.com'];
   const isValidDomain = allowedDomains.some((d) => email.endsWith(`@${d}`));
   if (!isValidDomain) {
-    return res.status(400).json({ message: 'Only university email (@nitw.ac.in, @student.nitw.ac.in) allowed' });
+    return res.status(400).json({ message: 'Only university email (@nitw.ac.in, @student.nitw.ac.in) or Gmail (@gmail.com for testing) allowed' });
   }
   try {
     const existing = await User.findOne({ where: { email } });

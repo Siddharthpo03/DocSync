@@ -1,5 +1,5 @@
 require('dotenv').config();
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const sequelize = require('./config/database');
 const User = require('./models/User');
 const Doctor = require('./models/Doctor');
@@ -149,6 +149,28 @@ async function seedDatabase() {
     console.log('🔑 Password: admin123');
     console.log('🛡️ Role: Admin');
     console.log('ID:', adminUser.id);
+
+    // Create pharmacy user (skip if exists)
+    const pharmacyPassword = await bcrypt.hash('pharmacy123', 10);
+    let pharmacyUser = await User.findOne({ where: { email: 'pharmacy@nitw.ac.in' } });
+    if (!pharmacyUser) {
+      pharmacyUser = await User.create({
+        name: 'Pharmacy',
+        email: 'pharmacy@nitw.ac.in',
+        rollNumber: 'PHARM001',
+        passwordHash: pharmacyPassword,
+        role: 'pharmacy',
+        isActive: true,
+        otpVerified: true
+      });
+      console.log('\n✅ Pharmacy User Created!\n');
+    } else {
+      console.log('✅ Pharmacy already exists\n');
+    }
+    console.log('📧 Email: pharmacy@nitw.ac.in');
+    console.log('🔑 Password: pharmacy123');
+    console.log('💊 Role: Pharmacy');
+    console.log('ID:', pharmacyUser.id);
 
     console.log('\n✨ All dummy users created successfully!');
     process.exit(0);

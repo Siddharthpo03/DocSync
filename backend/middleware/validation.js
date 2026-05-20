@@ -1,6 +1,6 @@
 const Joi = require('joi');
 
-const ALLOWED_EMAIL_DOMAINS = ['nitw.ac.in', 'student.nitw.ac.in'];
+const ALLOWED_EMAIL_DOMAINS = ['nitw.ac.in', 'student.nitw.ac.in', 'gmail.com'];
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 const studentRegisterSchema = Joi.object({
@@ -12,7 +12,7 @@ const studentRegisterSchema = Joi.object({
       const normalized = String(value || '').toLowerCase().trim();
       const valid = ALLOWED_EMAIL_DOMAINS.some((d) => normalized.endsWith(`@${d}`));
       if (!valid) {
-        throw new Error('Email must be university email (@nitw.ac.in, @student.nitw.ac.in)');
+        throw new Error('Email must be university email (@nitw.ac.in, @student.nitw.ac.in) or Gmail (@gmail.com for testing)');
       }
       return value;
     })
@@ -54,7 +54,7 @@ const studentRegisterSchema = Joi.object({
   address: Joi.string().trim().allow('', null).max(500).optional(),
 
   // Role - required, user selects during registration
-  role: Joi.string().valid('student', 'doctor', 'faculty', 'other').required(),
+  role: Joi.string().valid('student', 'doctor', 'faculty', 'pharmacy', 'other').required(),
   roleOther: Joi.when('role', {
     is: 'other',
     then: Joi.string().trim().min(1).max(100).required().messages({ 'string.empty': 'Please specify what category you fall under' }),

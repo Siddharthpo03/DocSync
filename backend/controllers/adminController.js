@@ -1,15 +1,16 @@
 const { parse } = require('csv-parse/sync');
-const bcrypt = require('bcrypt');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const Doctor = require('../models/Doctor');
 const Appointment = require('../models/Appointment');
 const Prescription = require('../models/Prescription');
 const Medicine = require('../models/Medicine');
 const AccountExtensionRequest = require('../models/AccountExtensionRequest');
+const Referral = require('../models/Referral');
 const { Op } = require('sequelize');
 const sequelize = require('../config/database');
 
-const ALLOWED_EMAIL_DOMAINS = ['nitw.ac.in', 'student.nitw.ac.in'];
+const ALLOWED_EMAIL_DOMAINS = ['nitw.ac.in', 'student.nitw.ac.in', 'gmail.com'];
 const DEFAULT_IMPORT_PASSWORD = 'TempPass@123';
 
 exports.getStats = async (req, res) => {
@@ -121,7 +122,7 @@ exports.importUsersCSV = async (req, res) => {
       }
       const validDomain = ALLOWED_EMAIL_DOMAINS.some((d) => r.email.endsWith(`@${d}`));
       if (!validDomain) {
-        errors.push(`Row ${rowNum} (${r.email}): Email must be @nitw.ac.in or @student.nitw.ac.in`);
+        errors.push(`Row ${rowNum} (${r.email}): Email must be @nitw.ac.in, @student.nitw.ac.in or @gmail.com`);
         skipped++;
         continue;
       }
@@ -407,6 +408,18 @@ exports.rejectExtension = async (req, res) => {
   reqExt.reviewedBy = req.user.id;
   await reqExt.save();
   res.json({ message: 'Extension rejected' });
+};
+
+// List all referrals (admin)
+exports.listReferrals = async (req, res) => {
+  const referrals = await Referral.findAll({
+    include: [
+      { model: User, as: 'student', attributes: ['id', 'name', 'email', 'rollNumber'] },
+      { model: Doctor, include: [{ model: User, attributes: ['name'] }] }
+    ],
+    order: [['createdAt', 'DESC']]
+  });
+  res.json(referrals);
 };
 
 // Admin control of doctor availability

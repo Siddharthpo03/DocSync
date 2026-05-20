@@ -20,7 +20,8 @@ const {
   listExtensionRequests,
   approveExtension,
   rejectExtension,
-  setDoctorAvailability
+  setDoctorAvailability,
+  listReferrals
 } = require('../controllers/adminController');
 
 router.use(auth, permit('admin'));
@@ -48,5 +49,6 @@ router.get('/extension-requests', listExtensionRequests);
 router.put('/extension-requests/:id/approve', approveExtension);
 router.put('/extension-requests/:id/reject', rejectExtension);
 router.put('/doctors/:id/availability', setDoctorAvailability);
+router.get('/referrals', listReferrals);
 
 module.exports = router;
