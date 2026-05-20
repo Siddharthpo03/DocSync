@@ -152,3 +152,96 @@
 .logout-btn:hover {
   background-color: #c0392b;
 }
+
+/* Mobile responsiveness */
+.header-hamburger {
+  display: none;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  width: 36px;
+  height: 36px;
+  padding: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  color: white;
+}
+
+.header-hamburger span {
+  display: block;
+  width: 20px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 1px;
+  transition: transform 0.2s, opacity 0.2s;
+}
+
+.header-nav-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 100;
+}
+
+@media (max-width: 768px) {
+  .header {
+    padding: 0.75rem 1rem;
+    flex-wrap: wrap;
+  }
+
+  .header-inner {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .header-ambulance,
+  .header-blood-badge {
+    order: 1;
+  }
+
+  .header-hamburger {
+    display: flex;
+    margin-left: auto;
+  }
+
+  .header-nav {
+    position: fixed;
+    top: 0;
+    right: 0;
+    width: min(280px, 85vw);
+    height: 100vh;
+    background: linear-gradient(180deg, #1a237e 0%, #283593 100%);
+    padding: 4rem 1.5rem 1.5rem;
+    transform: translateX(100%);
+    transition: transform 0.25s ease-out;
+    z-index: 101;
+  }
+
+  .header-nav.open {
+    transform: translateX(0);
+  }
+
+  .header-nav ul {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .header-nav .header-user-info {
+    align-items: flex-start;
+    border-right: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+    padding-bottom: 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .header-nav-overlay {
+    display: block;
+  }
+
+  .header .logo {
+    font-size: 1.25rem;
+  }
+}

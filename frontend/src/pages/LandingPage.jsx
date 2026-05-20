@@ -14,7 +14,7 @@ function LandingPage() {
           <Link to="/" className="nav-logo">
             <img className="logo-icon" src="/logo.png" alt="DocSync logo" />
           </Link>
-          <span className="nav-ambulance">🚑 Ambulance: 100</span>
+          <span className="nav-ambulance">🚑 Ambulance: 108</span>
           <ul className={`nav-menu ${mobileMenuOpen ? 'active' : ''}`}>
             <li><a href="#features" className="nav-link">Features</a></li>
             <li><a href="#about" className="nav-link">About</a></li>
@@ -22,14 +22,17 @@ function LandingPage() {
             <li><Link to="/login" className="nav-link login-link">Login</Link></li>
             <li><Link to="/register" className="register-link">Register</Link></li>
           </ul>
-          <div
+          <button
+            type="button"
             className="hamburger"
             onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-expanded={mobileMenuOpen}
+            aria-label="Toggle menu"
           >
             <span></span>
             <span></span>
             <span></span>
-          </div>
+          </button>
         </div>
       </nav>
 
@@ -56,7 +59,6 @@ function LandingPage() {
               <div className="hero-meta">
                 <span><strong>24/7</strong> access to your medical records</span>
                 <span><strong>Secure</strong> OTP-based login</span>
-                <Link to="/preview/student" className="hero-preview-link">Preview dashboards</Link>
               </div>
             </div>
 

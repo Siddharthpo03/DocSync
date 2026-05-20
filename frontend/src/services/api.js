@@ -62,6 +62,7 @@ export const appointmentService = {
 
 export const prescriptionService = {
   listMy: () => API.get('/prescriptions/my'),
+  listForPharmacy: () => API.get('/prescriptions/pharmacy'),
   create: (appointmentId, medicines, notes, studentId) =>
     API.post('/prescriptions', { appointmentId, medicines, notes, studentId }),
   sendToPharmacy: (prescriptionId) => API.post(`/prescriptions/${prescriptionId}/send`)
@@ -69,8 +70,17 @@ export const prescriptionService = {
 
 export const certificateService = {
   listMy: () => API.get('/certificates/my'),
-  create: (studentId, template, data) => API.post('/certificates', { studentId, template, data }),
-  approve: (id) => API.put(`/certificates/${id}/approve`)
+  listForDoctor: () => API.get('/certificates/doctor'),
+  listForAdmin: () => API.get('/certificates/admin'),
+  request: (doctorId, template, data) => API.post('/certificates/request', { doctorId, template, data }),
+  approve: (id) => API.put(`/certificates/${id}/approve`),
+  sendEmail: (id) => API.post(`/certificates/${id}/send-email`)
+};
+
+export const referralService = {
+  create: (data) => API.post('/referrals', data),
+  listMy: () => API.get('/referrals/my'),
+  listForDoctor: () => API.get('/referrals/doctor')
 };
 
 export const medicineService = {
@@ -104,7 +114,16 @@ export const adminService = {
   listExtensionRequests: () => API.get('/admin/extension-requests'),
   approveExtension: (id) => API.put(`/admin/extension-requests/${id}/approve`),
   rejectExtension: (id) => API.put(`/admin/extension-requests/${id}/reject`),
-  setDoctorAvailability: (id, online, slots) => API.put(`/admin/doctors/${id}/availability`, { online, slots })
+  setDoctorAvailability: (id, online, slots) => API.put(`/admin/doctors/${id}/availability`, { online, slots }),
+  listReferrals: () => API.get('/admin/referrals')
+};
+
+export const ambulanceService = {
+  create: (data) => API.post('/ambulance', data),
+  listMy: () => API.get('/ambulance/my'),
+  list: (params) => API.get('/ambulance', { params }),
+  getStats: () => API.get('/ambulance/stats'),
+  updateStatus: (id, data) => API.put(`/ambulance/${id}/status`, data)
 };
 
 export default API;

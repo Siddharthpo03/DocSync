@@ -16,6 +16,7 @@ function WritePrescription() {
     appointmentId: '',
     studentId: '',
     notes: '',
+    sendToPharmacy: true,
     medicines: [{ name: '', dosage: '', duration: '' }]
   });
 
@@ -75,7 +76,19 @@ function WritePrescription() {
     setSubmitting(true);
     setError('');
     try {
-      await prescriptionService.create(form.appointmentId, medLines, form.notes, form.studentId);
+      const createRes = await prescriptionService.create(form.appointmentId, medLines, form.notes, form.studentId);
+      const pres = createRes.data?.data ?? createRes.data;
+      const presId = pres?.id;
+      if (form.sendToPharmacy && presId) {
+        try {
+          await prescriptionService.sendToPharmacy(presId);
+        } catch (sendErr) {
+          const msg = sendErr.response?.data?.message || sendErr.message;
+          setError(`Prescription created but could not send to pharmacy: ${msg}`);
+          setSubmitting(false);
+          return;
+        }
+      }
       navigate('/dashboard/doctor');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to create prescription');
@@ -139,44 +152,87 @@ function WritePrescription() {
             <p className="muted">No booked appointments. Patient must book first.</p>
           )}
 
-          <div className="form-group">
-            <label>Medicines</label>
-            {form.medicines.map((m, i) => (
-              <div key={i} className="medicine-row">
-                <select
-                  value={m.name}
-                  onChange={(e) => updateMedicine(i, 'name', e.target.value)}
-                  style={{ flex: 1 }}
-                >
-                  <option value="">— Medicine —</option>
-                  {medicines.map((x) => (
-                    <option key={x.id} value={x.name}>
-                      {x.name} {x.brand ? `(${x.brand})` : ''}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="text"
-                  placeholder="Dosage"
-                  value={m.dosage}
-                  onChange={(e) => updateMedicine(i, 'dosage', e.target.value)}
-                  style={{ width: 120 }}
-                />
-                <input
-                  type="text"
-                  placeholder="Duration"
-                  value={m.duration}
-                  onChange={(e) => updateMedicine(i, 'duration', e.target.value)}
-                  style={{ width: 100 }}
-                />
-                <button type="button" onClick={() => removeMedicine(i)} className="btn-remove">
-                  ×
-                </button>
+          <div className="form-group medicines-section">
+            <div className="medicines-section-card">
+              <div className="medicines-section-header">
+                <span className="medicines-icon">💊</span>
+                <div>
+                  <h3 className="medicines-section-title">Medicines</h3>
+                  <p className="medicines-section-subtitle">Add medicines, dosage and duration</p>
+                </div>
               </div>
-            ))}
-            <button type="button" onClick={addMedicine} className="btn-add">
-              + Add medicine
-            </button>
+              {medicines.length === 0 && (
+                <p className="medicine-empty-hint">No medicines in inventory. Add medicines in Admin first.</p>
+              )}
+              <div className="medicine-table">
+                <div className="medicine-row-header">
+                  <span className="medicine-col-medicine">Medicine</span>
+                  <span className="medicine-col-tablets">Tablets</span>
+                  <span className="medicine-col-days">Days</span>
+                  <span className="medicine-col-action" />
+                </div>
+                {form.medicines.map((m, i) => (
+                  <div key={i} className="medicine-row">
+                    <select
+                      value={m.name}
+                      onChange={(e) => updateMedicine(i, 'name', e.target.value)}
+                      className={`medicine-select ${!m.name ? 'empty' : ''}`}
+                      required
+                    >
+                      <option value="">Choose from inventory</option>
+                      {medicines.map((x) => (
+                        <option key={x.id} value={x.name}>
+                          {x.name} {x.brand ? `(${x.brand})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="0"
+                      value={m.dosage}
+                      onChange={(e) => updateMedicine(i, 'dosage', e.target.value)}
+                      className="medicine-input-number"
+                      title="Tablets per dose"
+                    />
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="0"
+                      value={m.duration}
+                      onChange={(e) => updateMedicine(i, 'duration', e.target.value)}
+                      className="medicine-input-number"
+                      title="Days"
+                    />
+                    <button type="button" onClick={() => removeMedicine(i)} className="btn-remove-medicine" title="Remove">
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button type="button" onClick={addMedicine} className="btn-add-medicine">
+                <span className="btn-add-icon">+</span>
+                Add another medicine
+              </button>
+            </div>
+          </div>
+          <div className="form-group send-to-pharmacy-option">
+            <div
+              className={`send-to-pharmacy-card ${form.sendToPharmacy ? 'active' : ''}`}
+              onClick={() => setForm((f) => ({ ...f, sendToPharmacy: !f.sendToPharmacy }))}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(e) => e.key === 'Enter' && setForm((f) => ({ ...f, sendToPharmacy: !f.sendToPharmacy }))}
+            >
+              <div className="send-to-pharmacy-icon">📤</div>
+              <div className="send-to-pharmacy-content">
+                <div className="send-to-pharmacy-label">Send to pharmacy after creating</div>
+                <p className="send-to-pharmacy-desc">Prescription will appear in the pharmacy view immediately for dispensing</p>
+              </div>
+              <div className={`send-to-pharmacy-toggle ${form.sendToPharmacy ? 'on' : ''}`}>
+                <span className="send-to-pharmacy-dot" />
+              </div>
+            </div>
           </div>
           <div className="form-group">
             <label>Notes</label>
@@ -184,7 +240,7 @@ function WritePrescription() {
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
               rows={3}
-              placeholder="Additional instructions..."
+              placeholder="Additional instructions"
             />
           </div>
           <div className="form-actions">

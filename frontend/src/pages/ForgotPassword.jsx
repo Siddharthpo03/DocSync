@@ -62,11 +62,12 @@ function ForgotPassword() {
           <div className="register-form-card auth-login-card">
             <h2>Security Questions</h2>
             <p className="subtitle">Answer your security questions to reset your password</p>
-            {error && <div className="error-message">{error}</div>}
+            {error && <div className="error-message" role="alert">{error}</div>}
             <form onSubmit={handleVerifyAnswers}>
               <div className="form-group">
-                <label>{question1}</label>
+                <label htmlFor="answer1">{question1}</label>
                 <input
+                  id="answer1"
                   type="text"
                   placeholder="Your answer"
                   value={answer1}
@@ -75,8 +76,9 @@ function ForgotPassword() {
                 />
               </div>
               <div className="form-group">
-                <label>{question2}</label>
+                <label htmlFor="answer2">{question2}</label>
                 <input
+                  id="answer2"
                   type="text"
                   placeholder="Your answer"
                   value={answer2}
@@ -138,12 +140,13 @@ function ForgotPassword() {
           <h2>Forgot Password?</h2>
           <p className="subtitle">Enter your email to receive a reset code</p>
 
-          {error && <div className="error-message">{error}</div>}
+          {error && <div className="error-message" role="alert">{error}</div>}
 
           <form onSubmit={handleSubmit}>
             <div className="form-group">
-              <label>Email</label>
+              <label htmlFor="forgot-email">Email</label>
               <input
+                id="forgot-email"
                 type="email"
                 placeholder="your@email.com"
                 value={email}

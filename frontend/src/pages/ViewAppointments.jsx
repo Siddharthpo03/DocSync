@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { appointmentService } from '../services/api';
+import { Link } from 'react-router-dom';
 import Header from '../components/Header.jsx';
 import AmbulanceButton from '../components/AmbulanceButton.jsx';
 import '../styles/Dashboard.css';
@@ -73,6 +74,14 @@ function ViewAppointments() {
                   <p>
                     {new Date(a.datetime).toLocaleString()} • {a.mode}
                   </p>
+                  <Link
+                    to="/dashboard/doctor/referrals/create"
+                    state={{ studentId: a.studentId, appointmentId: a.id, studentName: a.student?.name }}
+                    className="btn-primary"
+                    style={{ display: 'inline-block', marginTop: '0.5rem', fontSize: '0.85rem', padding: '0.35rem 0.75rem' }}
+                  >
+                    🏥 Refer to Hospital
+                  </Link>
                 </div>
               ))}
           </div>

@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext.jsx';
-import { userService, appointmentService, prescriptionService, certificateService } from '../services/api';
+import { userService, appointmentService, prescriptionService, certificateService, ambulanceService } from '../services/api';
 import Header from '../components/Header.jsx';
 import AmbulanceButton from '../components/AmbulanceButton.jsx';
 import LiveDateTime from '../components/LiveDateTime.jsx';
@@ -14,19 +14,23 @@ function getGreeting() {
   return 'Good evening';
 }
 
-function StudentDashboard({ previewData }) {
-  const { user: contextUser } = useContext(AuthContext);
+function StudentDashboard() {
+  const { user } = useContext(AuthContext);
   const location = useLocation();
-  const [profile, setProfile] = useState(previewData?.profile ?? null);
-  const [loading, setLoading] = useState(!previewData);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ upcomingAppts: 0, prescriptions: 0, certificates: 0 });
   const [extensionStatus, setExtensionStatus] = useState(null);
   const [extendLoading, setExtendLoading] = useState(false);
+  const [toast, setToast] = useState(null);
+  const [ambulanceRequests, setAmbulanceRequests] = useState([]);
 
-  const user = previewData ? previewData.user : contextUser;
+  const showToast = (message, type = 'error') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   useEffect(() => {
-    if (previewData) return;
     const fetchProfile = async () => {
       try {
         const res = await userService.getProfile();
@@ -37,16 +41,36 @@ function StudentDashboard({ previewData }) {
         setLoading(false);
       }
     };
-    if (contextUser) fetchProfile();
-  }, [contextUser, previewData]);
+    if (user) fetchProfile();
+  }, [user]);
 
   useEffect(() => {
-    if (previewData || !contextUser) return;
+    if (!user) return;
     userService.getExtensionStatus().then((r) => setExtensionStatus(r.data)).catch(() => setExtensionStatus(null));
-  }, [contextUser, previewData]);
+    refreshAmbulance();
+  }, [user]);
+
+  const refreshAmbulance = () => {
+    if (!user) return;
+    ambulanceService.listMy().then((r) => setAmbulanceRequests(Array.isArray(r.data) ? r.data : [])).catch(() => setAmbulanceRequests([]));
+  };
+
+  const onAmbulanceCreated = (newRequest) => {
+    if (newRequest?.id) {
+      setAmbulanceRequests((prev) => [newRequest, ...prev]);
+    }
+    setTimeout(refreshAmbulance, 1500);
+  };
 
   useEffect(() => {
-    if (previewData || !contextUser) return;
+    const activeAmb = ambulanceRequests.filter(r => ['pending', 'dispatched', 'en_route', 'arrived'].includes(r.status));
+    if (activeAmb.length === 0) return;
+    const iv = setInterval(refreshAmbulance, 15000);
+    return () => clearInterval(iv);
+  }, [ambulanceRequests]);
+
+  useEffect(() => {
+    if (!user) return;
     const fetchStats = async () => {
       try {
         const [apptRes, prescRes, certRes] = await Promise.all([
@@ -65,7 +89,7 @@ function StudentDashboard({ previewData }) {
       }
     };
     fetchStats();
-  }, [contextUser, previewData, location.pathname]);
+  }, [user, location.pathname]);
 
   if (!user) return null;
 
@@ -84,6 +108,7 @@ function StudentDashboard({ previewData }) {
   const actions = [
     { icon: '📅', label: 'Book Appointment', desc: 'Schedule a visit with a doctor', path: '/appointments/book' },
     { icon: '📋', label: 'View Prescriptions', desc: 'Access your medical records', path: '/prescriptions' },
+    { icon: '🏥', label: 'View Referrals', desc: 'Referrals to external hospitals', path: '/referrals' },
     { icon: '📜', label: 'Medical Certificates', desc: 'Download or request certificates', path: '/certificates' },
     { icon: '✏️', label: 'Edit Profile', desc: 'Update your information', path: '/profile/edit' }
   ];
@@ -93,29 +118,120 @@ function StudentDashboard({ previewData }) {
       <Header />
       <div className="dashboard-container dashboard-student">
         <div className="dashboard-hero">
-          <h1>🎓 Student Dashboard</h1>
-          <p className="dashboard-greeting">{getGreeting()}, {user.name}</p>
-          <p className="dashboard-meta">Roll No. {profile?.rollNumber || '—'} • {profile?.branch || '—'}</p>
+          <div className="dashboard-hero-row">
+            <div className="dashboard-avatar">{user.name?.charAt(0)?.toUpperCase()}</div>
+            <div>
+              <h1>Student Dashboard</h1>
+              <p className="dashboard-greeting">{getGreeting()}, {user.name}</p>
+            </div>
+          </div>
+          <p className="dashboard-meta">Roll No. {profile?.rollNumber || '—'} &bull; {profile?.branch || '—'} &bull; Year {profile?.year || '—'}</p>
           <p className="dashboard-datetime"><LiveDateTime /></p>
         </div>
 
         <div className="dashboard-stats">
           <div className="stat-card">
             <div className="stat-icon">📅</div>
-            <div className="stat-value">{stats.upcomingAppts}</div>
-            <div className="stat-label">Upcoming Appointments</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.upcomingAppts}</div>
+              <div className="stat-label">Upcoming</div>
+            </div>
           </div>
           <div className="stat-card">
             <div className="stat-icon">📋</div>
-            <div className="stat-value">{stats.prescriptions}</div>
-            <div className="stat-label">Prescriptions</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.prescriptions}</div>
+              <div className="stat-label">Prescriptions</div>
+            </div>
           </div>
           <div className="stat-card">
             <div className="stat-icon">📜</div>
-            <div className="stat-value">{stats.certificates}</div>
-            <div className="stat-label">Certificates</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.certificates}</div>
+              <div className="stat-label">Certificates</div>
+            </div>
           </div>
+          {profile?.bloodGroup && (
+            <div className="stat-card">
+              <div className="stat-icon">🩸</div>
+              <div className="stat-info">
+                <div className="stat-value">{profile.bloodGroup}</div>
+                <div className="stat-label">Blood Group</div>
+              </div>
+            </div>
+          )}
         </div>
+
+        <div className={`amb-tracker${ambulanceRequests.filter(r => ['pending', 'dispatched', 'en_route', 'arrived'].includes(r.status)).length > 0 ? '' : ' amb-tracker-idle'}`}>
+          <div className="amb-tracker-header">
+            <h3 className="amb-tracker-title">🚑 Ambulance Status</h3>
+            <button type="button" className="amb-tracker-refresh" onClick={refreshAmbulance} title="Refresh">↻</button>
+          </div>
+          {ambulanceRequests.filter(r => ['pending', 'dispatched', 'en_route', 'arrived'].includes(r.status)).length > 0 ? (
+            ambulanceRequests
+              .filter(r => ['pending', 'dispatched', 'en_route', 'arrived'].includes(r.status))
+              .map((r) => {
+                const steps = ['pending', 'dispatched', 'en_route', 'arrived'];
+                const currentIdx = steps.indexOf(r.status);
+                return (
+                  <div key={r.id} className="amb-tracker-card">
+                    <div className="amb-tracker-meta">
+                      <span>📍 {r.location}</span>
+                      <span className={`amb-tracker-severity amb-tracker-severity-${r.emergencyLevel}`}>
+                        {r.emergencyLevel === 'critical' ? '🔴 Critical' : r.emergencyLevel === 'moderate' ? '🟡 Moderate' : '🟢 Non-urgent'}
+                      </span>
+                    </div>
+                    <div className="amb-tracker-steps">
+                      {steps.map((step, i) => (
+                        <div key={step} className={`amb-tracker-step${i <= currentIdx ? ' active' : ''}${i === currentIdx ? ' current' : ''}`}>
+                          <div className="amb-tracker-dot">
+                            {i < currentIdx ? '✓' : i === currentIdx ? (
+                              <span className="amb-tracker-pulse" />
+                            ) : ''}
+                          </div>
+                          <span className="amb-tracker-step-label">
+                            {step === 'pending' ? 'Requested' : step === 'dispatched' ? 'Dispatched' : step === 'en_route' ? 'En Route' : 'Arrived'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {r.assignedTo && <p className="amb-tracker-info">Assigned: {r.assignedTo}</p>}
+                    {r.notes && <p className="amb-tracker-info">Note: {r.notes}</p>}
+                    <p className="amb-tracker-time">Requested at {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}{r.respondedAt ? ` · Responded at ${new Date(r.respondedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
+                  </div>
+                );
+              })
+          ) : (
+            <div className="amb-tracker-empty">
+              <p>No active ambulance requests</p>
+              <p className="amb-tracker-empty-hint">When you request an ambulance using the 🚑 button, its live status will appear here.</p>
+            </div>
+          )}
+        </div>
+
+        {ambulanceRequests.filter(r => ['completed', 'cancelled'].includes(r.status)).length > 0 && (
+          <details className="amb-history">
+            <summary className="amb-history-summary">🚑 Past Ambulance Requests ({ambulanceRequests.filter(r => ['completed', 'cancelled'].includes(r.status)).length})</summary>
+            <div className="amb-history-list">
+              {ambulanceRequests
+                .filter(r => ['completed', 'cancelled'].includes(r.status))
+                .map((r) => (
+                  <div key={r.id} className="amb-history-item">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <span>📍 {r.location}</span>
+                      <span className={`amb-tracker-severity amb-tracker-severity-${r.status === 'completed' ? 'done' : 'cancelled'}`}>
+                        {r.status === 'completed' ? '✓ Completed' : '✕ Cancelled'}
+                      </span>
+                    </div>
+                    <p className="amb-tracker-time" style={{ marginTop: '0.25rem' }}>
+                      {new Date(r.createdAt).toLocaleDateString()} at {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                ))
+              }
+            </div>
+          </details>
+        )}
 
         {extensionStatus?.open && !extensionStatus?.hasPendingRequest && (
           <div className="profile-card" style={{ borderColor: 'var(--primary)', background: 'rgba(var(--primary-rgb, 59, 130, 246), 0.05)' }}>
@@ -133,7 +249,7 @@ function StudentDashboard({ previewData }) {
                   await userService.requestExtension();
                   setExtensionStatus((s) => s ? { ...s, hasPendingRequest: true } : s);
                 } catch (err) {
-                  alert(err.response?.data?.message || 'Failed to request extension');
+                  showToast(err.response?.data?.message || 'Failed to request extension');
                 } finally {
                   setExtendLoading(false);
                 }
@@ -199,7 +315,12 @@ function StudentDashboard({ previewData }) {
           </div>
         </div>
       </div>
-      <AmbulanceButton />
+      <AmbulanceButton onRequestCreated={onAmbulanceCreated} />
+      {toast && (
+        <div className={`dashboard-toast ${toast.type}`} role="alert">
+          {toast.type === 'error' && '✕ '}{toast.message}
+        </div>
+      )}
     </div>
   );
 }

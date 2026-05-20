@@ -1,7 +1,7 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext.jsx';
-import { adminService, doctorService, medicineService } from '../services/api';
+import { adminService, doctorService, medicineService, certificateService, ambulanceService } from '../services/api';
 import Header from '../components/Header.jsx';
 import AmbulanceButton from '../components/AmbulanceButton.jsx';
 import '../styles/Admin.css';
@@ -15,7 +15,10 @@ const SECTIONS = [
   { id: 'prescriptions', label: 'Prescriptions', icon: '📋' },
   { id: 'medicines', label: 'Medicines', icon: '💊' },
   { id: 'pending', label: 'Pending Approvals', icon: '⏳' },
-  { id: 'extensions', label: 'Extension Requests', icon: '📅' }
+  { id: 'extensions', label: 'Extension Requests', icon: '🔄' },
+  { id: 'referrals', label: 'Referrals', icon: '🏥' },
+  { id: 'certificates', label: 'Certificates', icon: '📜' },
+  { id: 'ambulance', label: 'Ambulance', icon: '🚑' }
 ];
 
 function AdminDashboard() {
@@ -28,9 +31,10 @@ function AdminDashboard() {
   const [doctors, setDoctors] = useState([]);
   const [medicines, setMedicines] = useState([]);
   const [pendingPhone, setPendingPhone] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [sectionLoading, setSectionLoading] = useState(false);
   const [toast, setToast] = useState(null);
   const [search, setSearch] = useState('');
+  const [searchDebounced, setSearchDebounced] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState(null);
@@ -48,9 +52,22 @@ function AdminDashboard() {
   const [analytics, setAnalytics] = useState(null);
   const [activity, setActivity] = useState(null);
   const [extensionRequests, setExtensionRequests] = useState([]);
+  const [referrals, setReferrals] = useState([]);
+  const [certificates, setCertificates] = useState([]);
+  const [certSending, setCertSending] = useState(null);
   const [importFile, setImportFile] = useState(null);
   const [importResult, setImportResult] = useState(null);
   const [importLoading, setImportLoading] = useState(false);
+  const [confirmDeleteMedicine, setConfirmDeleteMedicine] = useState(null);
+  const [ambulanceRequests, setAmbulanceRequests] = useState([]);
+  const [ambulanceTotal, setAmbulanceTotal] = useState(0);
+  const [ambulanceStats, setAmbulanceStats] = useState(null);
+  const [ambPage, setAmbPage] = useState(1);
+  const [ambFilter, setAmbFilter] = useState('');
+  const [ambStatusModal, setAmbStatusModal] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [lastSynced, setLastSynced] = useState(null);
+  const [syncDone, setSyncDone] = useState(false);
 
   const showToast = (message, type = 'success') => {
     setToast({ message, type });
@@ -67,33 +84,39 @@ function AdminDashboard() {
   };
 
   const fetchUsers = async () => {
-    setLoading(true);
+    setSectionLoading(true);
     try {
-      const res = await adminService.listUsers({ search, role: roleFilter || undefined, page, limit: 15 });
+      const res = await adminService.listUsers({ search: searchDebounced, role: roleFilter || undefined, page, limit: 15 });
       setUsers(res.data.users || []);
       setUsersTotal(res.data.total || 0);
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to load users', 'error');
     } finally {
-      setLoading(false);
+      setSectionLoading(false);
     }
   };
 
   const fetchDoctors = async () => {
+    setSectionLoading(true);
     try {
       const res = await adminService.listDoctors();
       setDoctors(res.data || []);
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to load doctors', 'error');
+    } finally {
+      setSectionLoading(false);
     }
   };
 
   const fetchMedicines = async () => {
+    setSectionLoading(true);
     try {
       const res = await medicineService.list();
       setMedicines(Array.isArray(res.data) ? res.data : []);
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to load medicines', 'error');
+    } finally {
+      setSectionLoading(false);
     }
   };
 
@@ -103,30 +126,158 @@ function AdminDashboard() {
       return;
     }
     fetchStats();
+    ambulanceService.getStats().then((r) => setAmbulanceStats(r.data)).catch(() => {});
   }, [user]);
 
   useEffect(() => {
-    if (section === 'overview') {
+    const t = setTimeout(() => setSearchDebounced(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    const onEscape = (e) => { if (e.key === 'Escape') { setModal(null); setConfirmDeleteMedicine(null); setAmbStatusModal(null); } };
+    if (modal || confirmDeleteMedicine || ambStatusModal) {
+      document.addEventListener('keydown', onEscape);
+      return () => document.removeEventListener('keydown', onEscape);
+    }
+  }, [modal, confirmDeleteMedicine]);
+
+  const loadSection = (s) => {
+    if (s === 'overview') {
       adminService.getActivity().then((r) => setActivity(r.data)).catch(() => setActivity(null));
-    }
-    if (section === 'analytics') {
-      adminService.getAnalytics().then((r) => setAnalytics(r.data)).catch(() => setAnalytics(null));
-    }
-    if (section === 'users') fetchUsers();
-    if (section === 'doctors' || section === 'appointments') fetchDoctors();
-    if (section === 'medicines') fetchMedicines();
-    if (section === 'pending') {
-      adminService.listPendingPhone().then((r) => setPendingPhone(r.data || [])).catch(() => setPendingPhone([]));
-    }
-    if (section === 'extensions') {
       adminService.listExtensionRequests().then((r) => setExtensionRequests(r.data || [])).catch(() => setExtensionRequests([]));
     }
-    if (section === 'appointments') fetchAppointments();
-    if (section === 'prescriptions') fetchPrescriptions();
-  }, [section, search, roleFilter, page, apptPage, apptFilters, prescPage]);
+    if (s === 'analytics') {
+      adminService.getAnalytics().then((r) => setAnalytics(r.data)).catch(() => setAnalytics(null));
+    }
+    if (s === 'users') fetchUsers();
+    if (s === 'doctors' || s === 'appointments') fetchDoctors();
+    if (s === 'medicines') fetchMedicines();
+    if (s === 'pending') {
+      setSectionLoading(true);
+      adminService.listPendingPhone()
+        .then((r) => setPendingPhone(r.data || []))
+        .catch(() => setPendingPhone([]))
+        .finally(() => setSectionLoading(false));
+    }
+    if (s === 'extensions') {
+      setSectionLoading(true);
+      adminService.listExtensionRequests()
+        .then((r) => setExtensionRequests(r.data || []))
+        .catch(() => setExtensionRequests([]))
+        .finally(() => setSectionLoading(false));
+    }
+    if (s === 'referrals') {
+      setSectionLoading(true);
+      adminService.listReferrals()
+        .then((r) => setReferrals(r.data || []))
+        .catch(() => setReferrals([]))
+        .finally(() => setSectionLoading(false));
+    }
+    if (s === 'certificates') {
+      setSectionLoading(true);
+      certificateService.listForAdmin()
+        .then((r) => setCertificates(Array.isArray(r.data) ? r.data : []))
+        .catch(() => setCertificates([]))
+        .finally(() => setSectionLoading(false));
+    }
+    if (s === 'appointments') fetchAppointments();
+    if (s === 'prescriptions') fetchPrescriptions();
+    if (s === 'ambulance') fetchAmbulanceRequests();
+  };
+
+  const fetchAmbulanceRequests = async () => {
+    setSectionLoading(true);
+    try {
+      const params = { page: ambPage, limit: 15 };
+      if (ambFilter) params.status = ambFilter;
+      const [listRes, statsRes] = await Promise.all([
+        ambulanceService.list(params),
+        ambulanceService.getStats()
+      ]);
+      setAmbulanceRequests(listRes.data?.requests || []);
+      setAmbulanceTotal(listRes.data?.total || 0);
+      setAmbulanceStats(statsRes.data);
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to load ambulance requests', 'error');
+    } finally {
+      setSectionLoading(false);
+    }
+  };
+
+  const handleAmbulanceStatusUpdate = async (id, status, notes) => {
+    try {
+      await ambulanceService.updateStatus(id, { status, notes });
+      showToast(`Ambulance request ${status}`);
+      setAmbStatusModal(null);
+      fetchAmbulanceRequests();
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to update status', 'error');
+    }
+  };
+
+  useEffect(() => {
+    loadSection(section);
+  }, [section, searchDebounced, roleFilter, page, apptPage, apptFilters, prescPage, ambPage, ambFilter]);
+
+  const handleSync = async () => {
+    if (syncing) return;
+    setSyncing(true);
+    setSyncDone(false);
+    setStats(null);
+    setActivity(null);
+    setAnalytics(null);
+    if (section === 'users') { setUsers([]); setUsersTotal(0); }
+    if (section === 'doctors') setDoctors([]);
+    if (section === 'medicines') setMedicines([]);
+    if (section === 'appointments') { setAppointments([]); setAppointmentsTotal(0); }
+    if (section === 'prescriptions') { setPrescriptions([]); setPrescTotal(0); }
+    if (section === 'pending') setPendingPhone([]);
+    if (section === 'extensions') setExtensionRequests([]);
+    if (section === 'referrals') setReferrals([]);
+    if (section === 'certificates') setCertificates([]);
+    if (section === 'ambulance') { setAmbulanceRequests([]); setAmbulanceTotal(0); setAmbulanceStats(null); }
+    try {
+      await fetchStats();
+      loadSection(section);
+      setLastSynced(new Date());
+      setSyncDone(true);
+      setTimeout(() => setSyncDone(false), 1500);
+      showToast('Data refreshed');
+    } catch {
+      showToast('Refresh failed', 'error');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'r') {
+        e.preventDefault();
+        handleSync();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [section, syncing]);
+
+  const formatLastSynced = () => {
+    if (!lastSynced) return null;
+    const diff = Math.round((Date.now() - lastSynced.getTime()) / 1000);
+    if (diff < 5) return 'Just now';
+    if (diff < 60) return `${diff}s ago`;
+    return `${Math.floor(diff / 60)}m ago`;
+  };
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (!lastSynced) return;
+    const iv = setInterval(() => setTick((t) => t + 1), 10000);
+    return () => clearInterval(iv);
+  }, [lastSynced]);
 
   const fetchAppointments = async () => {
-    setLoading(true);
+    setSectionLoading(true);
     try {
       const params = { page: apptPage, limit: 15 };
       if (apptFilters.dateFrom) params.dateFrom = apptFilters.dateFrom;
@@ -139,12 +290,12 @@ function AdminDashboard() {
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to load', 'error');
     } finally {
-      setLoading(false);
+      setSectionLoading(false);
     }
   };
 
   const fetchPrescriptions = async () => {
-    setLoading(true);
+    setSectionLoading(true);
     try {
       const res = await adminService.listPrescriptions({ page: prescPage, limit: 15 });
       setPrescriptions(res.data?.prescriptions || []);
@@ -152,7 +303,7 @@ function AdminDashboard() {
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to load', 'error');
     } finally {
-      setLoading(false);
+      setSectionLoading(false);
     }
   };
 
@@ -196,7 +347,7 @@ function AdminDashboard() {
   };
 
   const handleDeleteMedicine = async (id) => {
-    if (!window.confirm('Delete this medicine?')) return;
+    setConfirmDeleteMedicine(null);
     try {
       await medicineService.delete(id);
       showToast('Medicine deleted');
@@ -246,6 +397,18 @@ function AdminDashboard() {
       setExtensionRequests((prev) => prev.filter((r) => r.id !== id));
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed', 'error');
+    }
+  };
+
+  const handleSendCertificateEmail = async (id) => {
+    setCertSending(id);
+    try {
+      await certificateService.sendEmail(id);
+      showToast('Certificate PDF sent to student email');
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to send email', 'error');
+    } finally {
+      setCertSending(null);
     }
   };
 
@@ -384,16 +547,57 @@ function AdminDashboard() {
           <span className="admin-sidebar-title">DocSync Admin</span>
         </div>
         <nav className="admin-sidebar-nav">
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              className={`admin-nav-item ${section === s.id ? 'active' : ''}`}
-              onClick={() => { setSection(s.id); setSidebarOpen(false); }}
-            >
-              <span className="admin-nav-icon">{s.icon}</span>
-              <span>{s.label}</span>
-            </button>
-          ))}
+          <div className="admin-nav-group">
+            <span className="admin-nav-group-label">Dashboard</span>
+            {SECTIONS.filter((s) => ['overview', 'analytics'].includes(s.id)).map((s) => (
+              <button key={s.id} className={`admin-nav-item ${section === s.id ? 'active' : ''}`} onClick={() => { setSection(s.id); setSidebarOpen(false); }}>
+                <span className="admin-nav-icon">{s.icon}</span>
+                <span>{s.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="admin-nav-group">
+            <span className="admin-nav-group-label">Management</span>
+            {SECTIONS.filter((s) => ['users', 'doctors', 'appointments', 'prescriptions', 'medicines'].includes(s.id)).map((s) => (
+              <button key={s.id} className={`admin-nav-item ${section === s.id ? 'active' : ''}`} onClick={() => { setSection(s.id); setSidebarOpen(false); }}>
+                <span className="admin-nav-icon">{s.icon}</span>
+                <span>{s.label}</span>
+                {s.id === 'medicines' && (stats?.lowStock || 0) > 0 && <span className="admin-nav-badge">{stats.lowStock}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="admin-nav-group">
+            <span className="admin-nav-group-label">Approvals</span>
+            {SECTIONS.filter((s) => ['pending', 'extensions'].includes(s.id)).map((s) => (
+              <button key={s.id} className={`admin-nav-item ${section === s.id ? 'active' : ''}`} onClick={() => { setSection(s.id); setSidebarOpen(false); }}>
+                <span className="admin-nav-icon">{s.icon}</span>
+                <span>{s.label}</span>
+                {s.id === 'pending' && (stats?.pendingPhone || 0) > 0 && <span className="admin-nav-badge">{stats.pendingPhone}</span>}
+                {s.id === 'extensions' && (extensionRequests?.length || 0) > 0 && <span className="admin-nav-badge">{extensionRequests.length}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="admin-nav-group">
+            <span className="admin-nav-group-label">Records</span>
+            {SECTIONS.filter((s) => ['referrals', 'certificates'].includes(s.id)).map((s) => (
+              <button key={s.id} className={`admin-nav-item ${section === s.id ? 'active' : ''}`} onClick={() => { setSection(s.id); setSidebarOpen(false); }}>
+                <span className="admin-nav-icon">{s.icon}</span>
+                <span>{s.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="admin-nav-group">
+            <span className="admin-nav-group-label">Emergency</span>
+            {SECTIONS.filter((s) => ['ambulance'].includes(s.id)).map((s) => (
+              <button key={s.id} className={`admin-nav-item ${section === s.id ? 'active' : ''}`} onClick={() => { setSection(s.id); setSidebarOpen(false); }}>
+                <span className="admin-nav-icon">{s.icon}</span>
+                <span>{s.label}</span>
+                {ambulanceStats?.pending > 0 && (
+                  <span className="admin-nav-badge">{ambulanceStats.pending}</span>
+                )}
+              </button>
+            ))}
+          </div>
         </nav>
         <div className="admin-sidebar-footer">
           <span className="admin-secure-badge">🔒</span>
@@ -415,6 +619,39 @@ function AdminDashboard() {
             <h1>{SECTIONS.find((s) => s.id === section)?.label || 'Admin'}</h1>
           </div>
           <div className="admin-topbar-actions">
+            <div className="admin-sync-wrapper">
+              <button
+                type="button"
+                className={`admin-sync-btn${syncing ? ' spinning' : ''}${syncDone ? ' done' : ''}`}
+                onClick={handleSync}
+                disabled={syncing}
+                title="Refresh data (Ctrl+Shift+R)"
+                aria-label="Sync and refresh data"
+              >
+                <span className="admin-sync-icon">
+                  {syncDone ? (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                      <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                  ) : (
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 2v6h-6" />
+                      <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+                      <path d="M3 22v-6h6" />
+                      <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+                    </svg>
+                  )}
+                </span>
+                <span className="admin-sync-label">
+                  {syncing ? 'Syncing' : syncDone ? 'Done' : 'Sync'}
+                </span>
+                {syncing && <span className="admin-sync-dots"><span>.</span><span>.</span><span>.</span></span>}
+                <kbd className="admin-sync-kbd">⌘⇧R</kbd>
+              </button>
+              {lastSynced && !syncing && (
+                <span className="admin-sync-timestamp">{formatLastSynced()}</span>
+              )}
+            </div>
             <div className="admin-user-badge">
               <span>🛡️</span>
               <span>{user.name}</span>
@@ -426,7 +663,25 @@ function AdminDashboard() {
           {section === 'overview' && (
             <>
               <div className="admin-welcome">
-                <p>Welcome back, {user?.name}. Here&apos;s a quick overview of your platform.</p>
+                <h2 className="admin-welcome-title">Welcome back, {user?.name}</h2>
+                <p>Here&apos;s a quick overview of your platform. Use the sidebar to manage users, appointments, and more.</p>
+                <div className="admin-quick-actions">
+                  {(stats?.pendingPhone || 0) > 0 && (
+                    <button type="button" className="admin-quick-btn admin-quick-pending" onClick={() => setSection('pending')}>
+                      ⏳ {stats.pendingPhone} phone approval{stats.pendingPhone > 1 ? 's' : ''} pending
+                    </button>
+                  )}
+                  {(extensionRequests?.length || 0) > 0 && (
+                    <button type="button" className="admin-quick-btn admin-quick-pending" onClick={() => setSection('extensions')}>
+                      🔄 {extensionRequests.length} extension request{extensionRequests.length > 1 ? 's' : ''}
+                    </button>
+                  )}
+                  {(stats?.lowStock || 0) > 0 && (
+                    <button type="button" className="admin-quick-btn admin-quick-warning" onClick={() => setSection('medicines')}>
+                      ⚠️ {stats.lowStock} medicine{stats.lowStock > 1 ? 's' : ''} low stock
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="admin-stats">
                 <div className="admin-stat-card">
@@ -578,7 +833,9 @@ function AdminDashboard() {
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                   <button type="button" className="admin-btn admin-btn-secondary" onClick={exportUsersCSV}>Export CSV</button>
                   <button type="button" className="admin-btn admin-btn-secondary" onClick={() => { setModal('importCSV'); setImportResult(null); setImportFile(null); }}>Import CSV</button>
+                  <label htmlFor="admin-users-search" className="sr-only">Search users</label>
                   <input
+                    id="admin-users-search"
                     type="text"
                     className="admin-input"
                     placeholder="Search name, email, roll..."
@@ -586,7 +843,9 @@ function AdminDashboard() {
                     onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                     style={{ maxWidth: 240 }}
                   />
+                  <label htmlFor="admin-users-role" className="sr-only">Filter by role</label>
                   <select
+                    id="admin-users-role"
                     className="admin-select"
                     value={roleFilter}
                     onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }}
@@ -595,12 +854,13 @@ function AdminDashboard() {
                     <option value="student">Student</option>
                     <option value="doctor">Doctor</option>
                     <option value="faculty">Faculty</option>
+                    <option value="pharmacy">Pharmacy</option>
                     <option value="other">Other</option>
                   </select>
                 </div>
               </div>
               <div className="admin-table-wrap">
-                {loading ? (
+                {sectionLoading ? (
                   <div className="admin-loading">
                     <div className="admin-spinner" />
                     <span>Loading users...</span>
@@ -695,6 +955,18 @@ function AdminDashboard() {
                 </div>
               </div>
               <div className="admin-table-wrap">
+                {sectionLoading ? (
+                  <div className="admin-loading">
+                    <div className="admin-spinner" />
+                    <span>Loading doctors...</span>
+                  </div>
+                ) : doctors.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <span className="admin-empty-icon">🩺</span>
+                    <p>No doctors yet</p>
+                    <span className="admin-empty-hint">Sync registered users or add manually</span>
+                  </div>
+                ) : (
                 <table className="admin-table">
                   <thead>
                     <tr>
@@ -726,6 +998,7 @@ function AdminDashboard() {
                     ))}
                   </tbody>
                 </table>
+                )}
               </div>
             </div>
           )}
@@ -752,8 +1025,14 @@ function AdminDashboard() {
                 </div>
               </div>
               <div className="admin-table-wrap">
-                {loading ? (
+                {sectionLoading ? (
                   <div className="admin-loading"><div className="admin-spinner" /><span>Loading...</span></div>
+                ) : appointments.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <span className="admin-empty-icon">📅</span>
+                    <p>No appointments found</p>
+                    <span className="admin-empty-hint">Adjust filters or check back later</span>
+                  </div>
                 ) : (
                   <table className="admin-table">
                     <thead>
@@ -806,7 +1085,7 @@ function AdminDashboard() {
                 <h2 className="admin-card-title">All Prescriptions</h2>
               </div>
               <div className="admin-table-wrap">
-                {loading ? (
+                {sectionLoading ? (
                   <div className="admin-loading"><div className="admin-spinner" /><span>Loading...</span></div>
                 ) : prescriptions.length === 0 ? (
                   <div className="admin-empty-state">
@@ -859,6 +1138,18 @@ function AdminDashboard() {
                 </button>
               </div>
               <div className="admin-table-wrap">
+                {sectionLoading ? (
+                  <div className="admin-loading">
+                    <div className="admin-spinner" />
+                    <span>Loading medicines...</span>
+                  </div>
+                ) : medicines.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <span className="admin-empty-icon">💊</span>
+                    <p>No medicines in inventory</p>
+                    <span className="admin-empty-hint">Add medicines to get started</span>
+                  </div>
+                ) : (
                 <table className="admin-table">
                   <thead>
                     <tr>
@@ -878,12 +1169,13 @@ function AdminDashboard() {
                         <td>{m.unit || '—'}</td>
                         <td>
                           <button className="admin-btn admin-btn-sm admin-btn-secondary" onClick={() => { setEditMedicineForm({ ...m }); setModal('editMedicine'); }}>Edit</button>
-                          <button className="admin-btn admin-btn-sm admin-btn-danger" onClick={() => handleDeleteMedicine(m.id)}>Delete</button>
+                          <button className="admin-btn admin-btn-sm admin-btn-danger" onClick={() => setConfirmDeleteMedicine(m)} aria-label={`Delete ${m.name}`}>Delete</button>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+                )}
               </div>
             </div>
           )}
@@ -894,7 +1186,12 @@ function AdminDashboard() {
                 <h2 className="admin-card-title">Account Extension Requests</h2>
               </div>
               <div className="admin-table-wrap">
-                {extensionRequests.length === 0 ? (
+                {sectionLoading ? (
+                  <div className="admin-loading">
+                    <div className="admin-spinner" />
+                    <span>Loading...</span>
+                  </div>
+                ) : extensionRequests.length === 0 ? (
                   <div className="admin-empty-state">
                     <span className="admin-empty-icon">✓</span>
                     <p>No pending extension requests</p>
@@ -934,13 +1231,244 @@ function AdminDashboard() {
             </div>
           )}
 
+          {section === 'referrals' && (
+            <div className="admin-card">
+              <div className="admin-card-header">
+                <h2 className="admin-card-title">External Hospital Referrals</h2>
+              </div>
+              <div className="admin-table-wrap">
+                {sectionLoading ? (
+                  <div className="admin-loading">
+                    <div className="admin-spinner" />
+                    <span>Loading referrals...</span>
+                  </div>
+                ) : referrals.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <span className="admin-empty-icon">🏥</span>
+                    <p>No referrals yet</p>
+                  </div>
+                ) : (
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Patient</th>
+                        <th>Doctor</th>
+                        <th>Hospital</th>
+                        <th>Urgency</th>
+                        <th>Reason</th>
+                        <th>Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {referrals.map((r) => (
+                        <tr key={r.id}>
+                          <td>{r.student?.name || '—'}<br /><span className="admin-muted-text">{r.student?.rollNumber || r.student?.email}</span></td>
+                          <td>Dr. {r.Doctor?.User?.name || '—'}</td>
+                          <td>{r.hospitalName}<br /><span className="admin-muted-text">{r.hospitalAddress || '—'}</span></td>
+                          <td><span className={`admin-role-badge ${r.urgency === 'critical' ? 'danger' : r.urgency === 'urgent' ? 'warning' : ''}`}>{r.urgency}</span></td>
+                          <td style={{ maxWidth: 200 }}>{r.reason}</td>
+                          <td>{r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          )}
+
+          {section === 'certificates' && (
+            <div className="admin-card">
+              <div className="admin-card-header">
+                <h2 className="admin-card-title">Approved Certificates</h2>
+              </div>
+              <p className="admin-muted-text" style={{ padding: '0 1.5rem 1rem', margin: 0 }}>Send certificate PDF to the student&apos;s email.</p>
+              <div className="admin-table-wrap">
+                {sectionLoading ? (
+                  <div className="admin-loading">
+                    <div className="admin-spinner" />
+                    <span>Loading certificates...</span>
+                  </div>
+                ) : certificates.length === 0 ? (
+                  <div className="admin-empty-state">
+                    <span className="admin-empty-icon">📜</span>
+                    <p>No approved certificates yet</p>
+                  </div>
+                ) : (
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Student</th>
+                        <th>Doctor</th>
+                        <th>Type</th>
+                        <th>Date</th>
+                        <th>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {certificates.map((c) => (
+                        <tr key={c.id}>
+                          <td>{c.student?.name || '—'}<br /><span className="admin-muted-text">{c.student?.email}</span></td>
+                          <td>Dr. {c.doctor?.name || '—'}</td>
+                          <td>{c.template || 'default'}</td>
+                          <td>{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—'}</td>
+                          <td>
+                            <button
+                              className="admin-btn admin-btn-sm admin-btn-primary"
+                              onClick={() => handleSendCertificateEmail(c.id)}
+                              disabled={certSending === c.id}
+                            >
+                              {certSending === c.id ? 'Sending...' : 'Send PDF to Email'}
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          )}
+
+          {section === 'ambulance' && (
+            <>
+              {ambulanceStats && (
+                <div className="admin-stats" style={{ marginBottom: '1.5rem' }}>
+                  <div className="admin-stat-card">
+                    <div className="admin-stat-icon" style={{ background: 'linear-gradient(135deg, #fef3c7, #fde68a)' }}>🚨</div>
+                    <div className="admin-stat-info">
+                      <span className="admin-stat-value">{ambulanceStats.pending}</span>
+                      <span className="admin-stat-label">Pending</span>
+                    </div>
+                  </div>
+                  <div className="admin-stat-card">
+                    <div className="admin-stat-icon" style={{ background: 'linear-gradient(135deg, #dbeafe, #93c5fd)' }}>🚑</div>
+                    <div className="admin-stat-info">
+                      <span className="admin-stat-value">{ambulanceStats.dispatched + ambulanceStats.enRoute}</span>
+                      <span className="admin-stat-label">Active</span>
+                    </div>
+                  </div>
+                  <div className="admin-stat-card">
+                    <div className="admin-stat-icon" style={{ background: 'linear-gradient(135deg, #dcfce7, #86efac)' }}>📊</div>
+                    <div className="admin-stat-info">
+                      <span className="admin-stat-value">{ambulanceStats.todayTotal}</span>
+                      <span className="admin-stat-label">Today</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+              <div className="admin-card">
+                <div className="admin-card-header">
+                  <h2 className="admin-card-title">Ambulance Requests</h2>
+                  <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                    <label htmlFor="amb-status-filter" className="sr-only">Filter by status</label>
+                    <select
+                      id="amb-status-filter"
+                      className="admin-select"
+                      value={ambFilter}
+                      onChange={(e) => { setAmbFilter(e.target.value); setAmbPage(1); }}
+                    >
+                      <option value="">All statuses</option>
+                      <option value="pending">Pending</option>
+                      <option value="dispatched">Dispatched</option>
+                      <option value="en_route">En Route</option>
+                      <option value="arrived">Arrived</option>
+                      <option value="completed">Completed</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="admin-table-wrap">
+                  {sectionLoading ? (
+                    <div className="admin-loading">
+                      <div className="admin-spinner" />
+                      <span>Loading ambulance requests...</span>
+                    </div>
+                  ) : ambulanceRequests.length === 0 ? (
+                    <div className="admin-empty-state">
+                      <span className="admin-empty-icon">🚑</span>
+                      <p>No ambulance requests{ambFilter ? ` with status "${ambFilter}"` : ''}</p>
+                    </div>
+                  ) : (
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Requester</th>
+                          <th>Phone</th>
+                          <th>Location</th>
+                          <th>Severity</th>
+                          <th>Status</th>
+                          <th>Time</th>
+                          <th>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ambulanceRequests.map((r) => (
+                          <tr key={r.id}>
+                            <td>
+                              {r.name}
+                              {r.requester && <><br /><span className="admin-muted-text">{r.requester.rollNumber || r.requester.email}</span></>}
+                            </td>
+                            <td>{r.phone}</td>
+                            <td>{r.location}</td>
+                            <td>
+                              <span className={`amb-badge amb-badge-${r.emergencyLevel}`}>
+                                {r.emergencyLevel === 'critical' ? '🔴 Critical' : r.emergencyLevel === 'moderate' ? '🟡 Moderate' : '🟢 Non-urgent'}
+                              </span>
+                            </td>
+                            <td>
+                              <span className={`amb-status amb-status-${r.status}`}>
+                                {r.status.replace('_', ' ')}
+                              </span>
+                            </td>
+                            <td>
+                              <span title={new Date(r.createdAt).toLocaleString()}>
+                                {new Date(r.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                              <br />
+                              <span className="admin-muted-text">{new Date(r.createdAt).toLocaleDateString()}</span>
+                            </td>
+                            <td>
+                              {['pending', 'dispatched', 'en_route', 'arrived'].includes(r.status) ? (
+                                <button
+                                  className="admin-btn admin-btn-sm admin-btn-primary"
+                                  onClick={() => setAmbStatusModal(r)}
+                                >
+                                  Update
+                                </button>
+                              ) : (
+                                <span className="admin-muted-text">{r.status === 'completed' ? '✓ Done' : '✕ Cancelled'}</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+                {ambulanceTotal > 15 && (
+                  <div className="admin-pagination">
+                    <button className="admin-btn admin-btn-sm" disabled={ambPage <= 1} onClick={() => setAmbPage(ambPage - 1)}>Previous</button>
+                    <span className="admin-page-info">Page {ambPage} of {Math.ceil(ambulanceTotal / 15)}</span>
+                    <button className="admin-btn admin-btn-sm" disabled={ambPage >= Math.ceil(ambulanceTotal / 15)} onClick={() => setAmbPage(ambPage + 1)}>Next</button>
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+
           {section === 'pending' && (
             <div className="admin-card">
               <div className="admin-card-header">
                 <h2 className="admin-card-title">Phone Change Requests</h2>
               </div>
               <div className="admin-table-wrap">
-                {usersNeedingApproval.length === 0 ? (
+                {sectionLoading ? (
+                  <div className="admin-loading">
+                    <div className="admin-spinner" />
+                    <span>Loading...</span>
+                  </div>
+                ) : usersNeedingApproval.length === 0 ? (
                   <div className="admin-empty-state">
                     <span className="admin-empty-icon">✓</span>
                     <p>No pending phone change requests</p>
@@ -985,12 +1513,12 @@ function AdminDashboard() {
           <div className="admin-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
             <div className="admin-modal-header">
               <h3 className="admin-modal-title">Import University Data (CSV)</h3>
-              <button className="admin-modal-close" onClick={() => setModal(null)}>×</button>
+              <button type="button" className="admin-modal-close" onClick={() => setModal(null)} aria-label="Close">×</button>
             </div>
             <form onSubmit={handleImportCSV}>
               <div className="admin-modal-body">
                 <p style={{ fontSize: '0.9rem', color: 'var(--admin-muted)', marginBottom: '1rem' }}>
-                  Upload a CSV with existing university users. Required columns: <strong>Name</strong>, <strong>Email</strong> (must be @nitw.ac.in or @student.nitw.ac.in), <strong>Role</strong> (student/doctor/faculty/other). Optional: Roll Number, Phone, Year, Branch, Gender, Age, Blood Group, Hostel Name, Hostel Room, Address.
+                  Upload a CSV with existing university users. Required columns: <strong>Name</strong>, <strong>Email</strong> (@nitw.ac.in, @student.nitw.ac.in or @gmail.com for testing), <strong>Role</strong> (student/doctor/faculty/other). Optional: Roll Number, Phone, Year, Branch, Gender, Age, Blood Group, Hostel Name, Hostel Room, Address.
                 </p>
                 <p style={{ fontSize: '0.85rem', color: 'var(--admin-muted)', marginBottom: '1rem' }}>
                   Imported users get a temporary password: <strong>TempPass@123</strong>. They should use &quot;Forgot Password&quot; to set their own.
@@ -1001,8 +1529,9 @@ function AdminDashboard() {
                   </button>
                 </div>
                 <div className="admin-form-group">
-                  <label>Select CSV file</label>
+                  <label htmlFor="admin-import-csv">Select CSV file</label>
                   <input
+                    id="admin-import-csv"
                     type="file"
                     accept=".csv"
                     className="admin-input"
@@ -1041,13 +1570,14 @@ function AdminDashboard() {
           <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <h3 className="admin-modal-title">Add Doctor</h3>
-              <button className="admin-modal-close" onClick={() => setModal(null)}>×</button>
+              <button type="button" className="admin-modal-close" onClick={() => setModal(null)} aria-label="Close">×</button>
             </div>
             <form onSubmit={handleAddDoctor}>
               <div className="admin-modal-body">
                 <div className="admin-form-group">
-                  <label>Select User (doctor role)</label>
+                  <label htmlFor="admin-add-doctor-user">Select User (doctor role)</label>
                   <select
+                    id="admin-add-doctor-user"
                     className="admin-input"
                     value={addDoctorForm.userId}
                     onChange={(e) => setAddDoctorForm((f) => ({ ...f, userId: e.target.value }))}
@@ -1061,8 +1591,9 @@ function AdminDashboard() {
                   {doctorCandidates.length === 0 && <p style={{ fontSize: '0.85rem', color: 'var(--admin-muted)', marginTop: '0.5rem' }}>No doctor-role users without a profile. Register as doctor first.</p>}
                 </div>
                 <div className="admin-form-group">
-                  <label>Specialization</label>
+                  <label htmlFor="admin-add-doctor-spec">Specialization</label>
                   <select
+                    id="admin-add-doctor-spec"
                     className="admin-input"
                     value={addDoctorForm.specialization}
                     onChange={(e) => setAddDoctorForm((f) => ({ ...f, specialization: e.target.value }))}
@@ -1089,25 +1620,25 @@ function AdminDashboard() {
           <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <h3 className="admin-modal-title">Edit Medicine</h3>
-              <button className="admin-modal-close" onClick={() => { setModal(null); setEditMedicineForm(null); }}>×</button>
+              <button type="button" className="admin-modal-close" onClick={() => { setModal(null); setEditMedicineForm(null); }} aria-label="Close">×</button>
             </div>
             <form onSubmit={handleEditMedicine}>
               <div className="admin-modal-body">
                 <div className="admin-form-group">
-                  <label>Name</label>
-                  <input className="admin-input" value={editMedicineForm.name} onChange={(e) => setEditMedicineForm((f) => ({ ...f, name: e.target.value }))} required />
+                  <label htmlFor="admin-edit-med-name">Name</label>
+                  <input id="admin-edit-med-name" className="admin-input" value={editMedicineForm.name} onChange={(e) => setEditMedicineForm((f) => ({ ...f, name: e.target.value }))} required />
                 </div>
                 <div className="admin-form-group">
-                  <label>Brand</label>
-                  <input className="admin-input" value={editMedicineForm.brand || ''} onChange={(e) => setEditMedicineForm((f) => ({ ...f, brand: e.target.value }))} />
+                  <label htmlFor="admin-edit-med-brand">Brand</label>
+                  <input id="admin-edit-med-brand" className="admin-input" value={editMedicineForm.brand || ''} onChange={(e) => setEditMedicineForm((f) => ({ ...f, brand: e.target.value }))} />
                 </div>
                 <div className="admin-form-group">
-                  <label>Quantity</label>
-                  <input type="number" min="0" className="admin-input" value={editMedicineForm.quantity} onChange={(e) => setEditMedicineForm((f) => ({ ...f, quantity: e.target.value }))} />
+                  <label htmlFor="admin-edit-med-qty">Quantity</label>
+                  <input id="admin-edit-med-qty" type="number" min="0" className="admin-input" value={editMedicineForm.quantity} onChange={(e) => setEditMedicineForm((f) => ({ ...f, quantity: e.target.value }))} />
                 </div>
                 <div className="admin-form-group">
-                  <label>Unit</label>
-                  <select className="admin-input" value={editMedicineForm.unit || 'tablet'} onChange={(e) => setEditMedicineForm((f) => ({ ...f, unit: e.target.value }))}>
+                  <label htmlFor="admin-edit-med-unit">Unit</label>
+                  <select id="admin-edit-med-unit" className="admin-input" value={editMedicineForm.unit || 'tablet'} onChange={(e) => setEditMedicineForm((f) => ({ ...f, unit: e.target.value }))}>
                     <option value="tablet">Tablet</option>
                     <option value="capsule">Capsule</option>
                     <option value="syrup">Syrup</option>
@@ -1130,25 +1661,25 @@ function AdminDashboard() {
           <div className="admin-modal" onClick={(e) => e.stopPropagation()}>
             <div className="admin-modal-header">
               <h3 className="admin-modal-title">Add Medicine</h3>
-              <button className="admin-modal-close" onClick={() => setModal(null)}>×</button>
+              <button type="button" className="admin-modal-close" onClick={() => setModal(null)} aria-label="Close">×</button>
             </div>
             <form onSubmit={handleAddMedicine}>
               <div className="admin-modal-body">
                 <div className="admin-form-group">
-                  <label>Name</label>
-                  <input className="admin-input" value={addMedicineForm.name} onChange={(e) => setAddMedicineForm((f) => ({ ...f, name: e.target.value }))} required />
+                  <label htmlFor="admin-add-med-name">Name</label>
+                  <input id="admin-add-med-name" className="admin-input" value={addMedicineForm.name} onChange={(e) => setAddMedicineForm((f) => ({ ...f, name: e.target.value }))} required />
                 </div>
                 <div className="admin-form-group">
-                  <label>Brand</label>
-                  <input className="admin-input" value={addMedicineForm.brand} onChange={(e) => setAddMedicineForm((f) => ({ ...f, brand: e.target.value }))} />
+                  <label htmlFor="admin-add-med-brand">Brand</label>
+                  <input id="admin-add-med-brand" className="admin-input" value={addMedicineForm.brand} onChange={(e) => setAddMedicineForm((f) => ({ ...f, brand: e.target.value }))} />
                 </div>
                 <div className="admin-form-group">
-                  <label>Quantity</label>
-                  <input type="number" min="0" className="admin-input" value={addMedicineForm.quantity} onChange={(e) => setAddMedicineForm((f) => ({ ...f, quantity: parseInt(e.target.value) || 0 }))} />
+                  <label htmlFor="admin-add-med-qty">Quantity</label>
+                  <input id="admin-add-med-qty" type="number" min="0" className="admin-input" value={addMedicineForm.quantity} onChange={(e) => setAddMedicineForm((f) => ({ ...f, quantity: parseInt(e.target.value) || 0 }))} />
                 </div>
                 <div className="admin-form-group">
-                  <label>Unit</label>
-                  <select className="admin-input" value={addMedicineForm.unit} onChange={(e) => setAddMedicineForm((f) => ({ ...f, unit: e.target.value }))}>
+                  <label htmlFor="admin-add-med-unit">Unit</label>
+                  <select id="admin-add-med-unit" className="admin-input" value={addMedicineForm.unit} onChange={(e) => setAddMedicineForm((f) => ({ ...f, unit: e.target.value }))}>
                     <option value="tablet">Tablet</option>
                     <option value="capsule">Capsule</option>
                     <option value="syrup">Syrup</option>
@@ -1165,8 +1696,101 @@ function AdminDashboard() {
         </div>
       )}
 
+      {/* Ambulance status update modal */}
+      {ambStatusModal && (
+        <div className="admin-modal-overlay" onClick={() => setAmbStatusModal(null)}>
+          <div className="admin-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 460 }}>
+            <div className="admin-modal-header">
+              <h3 className="admin-modal-title">Update Ambulance Request</h3>
+              <button type="button" className="admin-modal-close" onClick={() => setAmbStatusModal(null)} aria-label="Close">×</button>
+            </div>
+            <div className="admin-modal-body">
+              <div style={{ marginBottom: '1rem', padding: '0.75rem', background: '#f8fafc', borderRadius: 8, fontSize: '0.88rem' }}>
+                <p style={{ margin: 0 }}><strong>{ambStatusModal.name}</strong> — {ambStatusModal.phone}</p>
+                <p style={{ margin: '0.25rem 0 0' }}>📍 {ambStatusModal.location}</p>
+                <p style={{ margin: '0.25rem 0 0' }}>
+                  Severity: <span className={`amb-badge amb-badge-${ambStatusModal.emergencyLevel}`}>
+                    {ambStatusModal.emergencyLevel}
+                  </span>
+                </p>
+              </div>
+              <div className="admin-form-group">
+                <label htmlFor="amb-new-status">Status</label>
+                <select
+                  id="amb-new-status"
+                  className="admin-input"
+                  defaultValue={ambStatusModal.status}
+                  onChange={(e) => setAmbStatusModal({ ...ambStatusModal, _newStatus: e.target.value })}
+                >
+                  <option value="pending">Pending</option>
+                  <option value="dispatched">Dispatched</option>
+                  <option value="en_route">En Route</option>
+                  <option value="arrived">Arrived</option>
+                  <option value="completed">Completed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </div>
+              <div className="admin-form-group">
+                <label htmlFor="amb-notes">Notes (optional)</label>
+                <textarea
+                  id="amb-notes"
+                  className="admin-input"
+                  rows={2}
+                  placeholder="Driver name, ETA, etc."
+                  defaultValue={ambStatusModal.notes || ''}
+                  onChange={(e) => setAmbStatusModal({ ...ambStatusModal, _notes: e.target.value })}
+                />
+              </div>
+              <div className="admin-form-group">
+                <label htmlFor="amb-assigned">Assigned To (optional)</label>
+                <input
+                  id="amb-assigned"
+                  type="text"
+                  className="admin-input"
+                  placeholder="Driver or responder name"
+                  defaultValue={ambStatusModal.assignedTo || ''}
+                  onChange={(e) => setAmbStatusModal({ ...ambStatusModal, _assignedTo: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="admin-modal-footer">
+              <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setAmbStatusModal(null)}>Cancel</button>
+              <button
+                type="button"
+                className="admin-btn admin-btn-primary"
+                onClick={() => handleAmbulanceStatusUpdate(
+                  ambStatusModal.id,
+                  ambStatusModal._newStatus || ambStatusModal.status,
+                  ambStatusModal._notes ?? ambStatusModal.notes
+                )}
+              >
+                Update Status
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm delete medicine modal */}
+      {confirmDeleteMedicine && (
+        <div className="admin-modal-overlay" onClick={() => setConfirmDeleteMedicine(null)}>
+          <div className="admin-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 400 }}>
+            <div className="admin-modal-header">
+              <h3 className="admin-modal-title">Delete Medicine</h3>
+              <button className="admin-modal-close" onClick={() => setConfirmDeleteMedicine(null)} aria-label="Close">×</button>
+            </div>
+            <div className="admin-modal-body">
+              <p>Delete <strong>{confirmDeleteMedicine.name}</strong>? This cannot be undone.</p>
+            </div>
+            <div className="admin-modal-footer">
+              <button type="button" className="admin-btn admin-btn-secondary" onClick={() => setConfirmDeleteMedicine(null)}>Cancel</button>
+              <button type="button" className="admin-btn admin-btn-danger" onClick={() => handleDeleteMedicine(confirmDeleteMedicine.id)}>Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
       {toast && (
-        <div className={`admin-toast ${toast.type}`}>
+        <div className={`admin-toast ${toast.type}`} role="alert">
           {toast.type === 'success' && '✓'}
           {toast.type === 'error' && '✕'}
           {toast.message}

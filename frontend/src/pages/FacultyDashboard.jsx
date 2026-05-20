@@ -14,24 +14,27 @@ function getGreeting() {
   return 'Good evening';
 }
 
-function FacultyDashboard({ previewData }) {
-  const { user: contextUser } = useContext(AuthContext);
+function FacultyDashboard() {
+  const { user } = useContext(AuthContext);
   const location = useLocation();
-  const [profile, setProfile] = useState(previewData?.profile ?? null);
-  const [loading, setLoading] = useState(!previewData);
+  const [profile, setProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ upcomingAppts: 0, prescriptions: 0 });
   const [extensionStatus, setExtensionStatus] = useState(null);
   const [extendLoading, setExtendLoading] = useState(false);
+  const [toast, setToast] = useState(null);
 
-  const user = previewData ? previewData.user : contextUser;
+  const showToast = (message, type = 'error') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
 
   useEffect(() => {
-    if (previewData || !contextUser) return;
+    if (!user) return;
     userService.getExtensionStatus().then((r) => setExtensionStatus(r.data)).catch(() => setExtensionStatus(null));
-  }, [contextUser, previewData]);
+  }, [user]);
 
   useEffect(() => {
-    if (previewData) return;
     const fetchProfile = async () => {
       try {
         const res = await userService.getProfile();
@@ -42,11 +45,11 @@ function FacultyDashboard({ previewData }) {
         setLoading(false);
       }
     };
-    if (contextUser) fetchProfile();
-  }, [contextUser, previewData]);
+    if (user) fetchProfile();
+  }, [user]);
 
   useEffect(() => {
-    if (previewData || !contextUser) return;
+    if (!user) return;
     const fetchStats = async () => {
       try {
         const [apptRes, prescRes] = await Promise.all([
@@ -63,7 +66,7 @@ function FacultyDashboard({ previewData }) {
       }
     };
     fetchStats();
-  }, [contextUser, previewData, location.pathname]);
+  }, [user, location.pathname]);
 
   if (!user) return null;
 
@@ -82,6 +85,7 @@ function FacultyDashboard({ previewData }) {
   const actions = [
     { icon: '📅', label: 'Book Appointment', desc: 'Schedule a visit with a doctor', path: '/appointments/book' },
     { icon: '📋', label: 'View Prescriptions', desc: 'Access your medical records', path: '/prescriptions' },
+    { icon: '🏥', label: 'View Referrals', desc: 'Referrals to external hospitals', path: '/referrals' },
     { icon: '📜', label: 'Medical Certificates', desc: 'Download or request certificates', path: '/certificates' },
     { icon: '✏️', label: 'Edit Profile', desc: 'Update your information', path: '/profile/edit' }
   ];
@@ -91,8 +95,13 @@ function FacultyDashboard({ previewData }) {
       <Header />
       <div className="dashboard-container dashboard-faculty">
         <div className="dashboard-hero">
-          <h1>👨‍🏫 Faculty Dashboard</h1>
-          <p className="dashboard-greeting">{getGreeting()}, {user.name}</p>
+          <div className="dashboard-hero-row">
+            <div className="dashboard-avatar">{user.name?.charAt(0)?.toUpperCase()}</div>
+            <div>
+              <h1>Faculty Dashboard</h1>
+              <p className="dashboard-greeting">{getGreeting()}, {user.name}</p>
+            </div>
+          </div>
           <p className="dashboard-meta">Dispensary services at your fingertips</p>
           <p className="dashboard-datetime"><LiveDateTime /></p>
         </div>
@@ -100,14 +109,27 @@ function FacultyDashboard({ previewData }) {
         <div className="dashboard-stats">
           <div className="stat-card">
             <div className="stat-icon">📅</div>
-            <div className="stat-value">{stats.upcomingAppts}</div>
-            <div className="stat-label">Upcoming Appointments</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.upcomingAppts}</div>
+              <div className="stat-label">Upcoming</div>
+            </div>
           </div>
           <div className="stat-card">
             <div className="stat-icon">📋</div>
-            <div className="stat-value">{stats.prescriptions}</div>
-            <div className="stat-label">Prescriptions</div>
+            <div className="stat-info">
+              <div className="stat-value">{stats.prescriptions}</div>
+              <div className="stat-label">Prescriptions</div>
+            </div>
           </div>
+          {profile?.bloodGroup && (
+            <div className="stat-card">
+              <div className="stat-icon">🩸</div>
+              <div className="stat-info">
+                <div className="stat-value">{profile.bloodGroup}</div>
+                <div className="stat-label">Blood Group</div>
+              </div>
+            </div>
+          )}
         </div>
 
         {extensionStatus?.open && !extensionStatus?.hasPendingRequest && (
@@ -126,7 +148,7 @@ function FacultyDashboard({ previewData }) {
                   await userService.requestExtension();
                   setExtensionStatus((s) => s ? { ...s, hasPendingRequest: true } : s);
                 } catch (err) {
-                  alert(err.response?.data?.message || 'Failed to request extension');
+                  showToast(err.response?.data?.message || 'Failed to request extension');
                 } finally {
                   setExtendLoading(false);
                 }
@@ -157,6 +179,10 @@ function FacultyDashboard({ previewData }) {
                 <strong>Phone</strong>
                 <span>{profile.phone || '—'}</span>
               </div>
+              <div className="profile-item">
+                <strong>Blood Group</strong>
+                <span>{profile.bloodGroup ? <span className="blood-highlight">{profile.bloodGroup}</span> : '—'}</span>
+              </div>
             </div>
           )}
         </div>
@@ -177,6 +203,11 @@ function FacultyDashboard({ previewData }) {
         </div>
       </div>
       <AmbulanceButton />
+      {toast && (
+        <div className={`dashboard-toast ${toast.type}`} role="alert">
+          {toast.type === 'error' && '✕ '}{toast.message}
+        </div>
+      )}
     </div>
   );
 }

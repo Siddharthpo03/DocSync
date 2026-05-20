@@ -28,4 +28,4 @@ export function getBookingHoursHint() {
   return 'Mon–Fri: 8 AM–8 PM | Sat–Sun: 8 AM–12 PM';
 }
 
-export const AMBULANCE_NUMBER = '100';
+export const AMBULANCE_NUMBER = '108';

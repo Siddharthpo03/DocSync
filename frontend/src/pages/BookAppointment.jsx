@@ -118,65 +118,147 @@ function BookAppointment() {
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="profile-card" style={{ maxWidth: 560 }}>
-          {error && <div className="form-error">{error}</div>}
-          <div className="form-group">
-            <label>Specialty</label>
-            <select value={specialty} onChange={(e) => setSpecialty(e.target.value)}>
-              {SPECIALTIES.map((s) => (
-                <option key={s.value} value={s.value}>{s.label}</option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Select Doctor</label>
-            <select
-              value={selected.doctorId}
-              onChange={(e) => setSelected((s) => ({ ...s, doctorId: e.target.value }))}
-              required
-            >
-              <option value="">— Choose doctor —</option>
-              {doctors.map((d) => (
-                <option key={d.id} value={d.id}>
-                  Dr. {d.User?.name || 'Unknown'} ({d.specialization})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="form-group">
-            <label>Date & Time</label>
-            <input
-              type="datetime-local"
-              value={selected.datetime}
-              onChange={(e) => setSelected((s) => ({ ...s, datetime: e.target.value }))}
-              min={new Date().toISOString().slice(0, 16)}
-              required
-            />
-          </div>
-          <div className="form-group">
-            <label>Mode</label>
-            <select
-              value={selected.mode}
-              onChange={(e) => setSelected((s) => ({ ...s, mode: e.target.value }))}
-            >
-              <option value="in-person">In-person</option>
-              <option value="online">Online</option>
-            </select>
-          </div>
-          <div className="form-actions">
-            <button type="button" className="btn-secondary" onClick={() => navigate(-1)}>
-              Cancel
-            </button>
-            <button type="submit" className="btn-primary" disabled={submitting}>
-              {submitting ? 'Booking...' : 'Book Appointment'}
-            </button>
-          </div>
-        </form>
+        <div className="book-layout">
+          <form onSubmit={handleSubmit} className="profile-card book-form">
+            {error && <div className="form-error" role="alert">{error}</div>}
+            <div className="form-group">
+              <label htmlFor="book-specialty">Specialty</label>
+              <select id="book-specialty" value={specialty} onChange={(e) => setSpecialty(e.target.value)}>
+                {SPECIALTIES.map((s) => (
+                  <option key={s.value} value={s.value}>{s.label}</option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="book-doctor">Select Doctor</label>
+              <select
+                id="book-doctor"
+                value={selected.doctorId}
+                onChange={(e) => setSelected((s) => ({ ...s, doctorId: e.target.value }))}
+                required
+              >
+                <option value="">— Choose doctor —</option>
+                {doctors.map((d) => (
+                  <option key={d.id} value={d.id}>
+                    Dr. {d.User?.name || 'Unknown'} ({d.specialization})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="form-group">
+              <label htmlFor="book-datetime">Date & Time</label>
+              <input
+                id="book-datetime"
+                type="datetime-local"
+                value={selected.datetime}
+                onChange={(e) => setSelected((s) => ({ ...s, datetime: e.target.value }))}
+                min={new Date().toISOString().slice(0, 16)}
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label htmlFor="book-mode">Mode</label>
+              <select
+                id="book-mode"
+                value={selected.mode}
+                onChange={(e) => setSelected((s) => ({ ...s, mode: e.target.value }))}
+              >
+                <option value="in-person">In-person</option>
+                <option value="online">Online</option>
+              </select>
+            </div>
+            <div className="form-actions">
+              <button type="button" className="btn-secondary" onClick={() => navigate(-1)}>
+                Cancel
+              </button>
+              <button type="submit" className="btn-primary" disabled={submitting}>
+                {submitting ? 'Booking...' : 'Book Appointment'}
+              </button>
+            </div>
+            {loading && <div className="loading-text">Loading doctors...</div>}
+            {!loading && doctors.length === 0 && (
+              <p className="dashboard-meta" style={{ marginTop: '1rem' }}>No doctors available for booking. Doctors must be set as available in their dashboard.</p>
+            )}
+          </form>
 
-        {loading && <div className="loading-text">Loading doctors...</div>}
-        {!loading && doctors.length === 0 && (
-          <p className="dashboard-meta">No doctors available for booking. Doctors must be set as available in their dashboard.</p>
-        )}
+          <aside className="book-schedule">
+            <div className="schedule-card">
+              <h3 className="schedule-title">🏥 Health Centre Hours</h3>
+              <div className="schedule-hours">
+                <div className="schedule-hours-row">
+                  <span className="schedule-day-label">Working Days</span>
+                  <span className="schedule-time-label">8:00 AM – 1:00 PM &amp; 3:00 PM – 8:00 PM</span>
+                </div>
+                <div className="schedule-hours-row">
+                  <span className="schedule-day-label">Saturday &amp; Sunday</span>
+                  <span className="schedule-time-label">9:00 AM – 1:00 PM</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="schedule-card">
+              <h3 className="schedule-title">🩺 Visiting Specialists</h3>
+              <p className="schedule-subtitle">The Health Centre has visiting doctors in the following departments</p>
+              <div className="schedule-table-wrap">
+                <table className="schedule-table">
+                  <thead>
+                    <tr>
+                      <th>Specialist</th>
+                      <th>Day</th>
+                      <th>Time</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>Psychiatrist</td>
+                      <td>Wednesday</td>
+                      <td>5:00 PM – 6:00 PM</td>
+                    </tr>
+                    <tr>
+                      <td>Gynaecologist</td>
+                      <td>Tuesday</td>
+                      <td>4:00 PM – 5:00 PM</td>
+                    </tr>
+                    <tr>
+                      <td>Cardiologist</td>
+                      <td>1st Thursday</td>
+                      <td>10:00 AM – 3:00 PM</td>
+                    </tr>
+                    <tr>
+                      <td>Dermatologist</td>
+                      <td>Every Friday</td>
+                      <td>4:00 PM – 5:30 PM</td>
+                    </tr>
+                    <tr>
+                      <td>Pulmonologist</td>
+                      <td>Every Mon &amp; Thu</td>
+                      <td>4:00 PM – 6:00 PM</td>
+                    </tr>
+                    <tr>
+                      <td>Dental Doctor</td>
+                      <td>Every Thursday</td>
+                      <td>3:00 PM – 5:00 PM</td>
+                    </tr>
+                    <tr>
+                      <td>Pediatrician</td>
+                      <td>1st Wed / month</td>
+                      <td>10:00 AM – 12:00 PM</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="schedule-card schedule-emergency">
+              <h3 className="schedule-title">🚑 Emergency</h3>
+              <div className="schedule-emergency-numbers">
+                <div><strong>Ambulance:</strong> 108</div>
+                <div><strong>Dispensary:</strong> 0870-2462099</div>
+                <div><strong>Hotline:</strong> +91-9491065006</div>
+              </div>
+            </div>
+          </aside>
+        </div>
       </div>
       <AmbulanceButton />
 

@@ -74,10 +74,11 @@ function EditProfile() {
         </div>
 
         <form onSubmit={handleSubmit} className="profile-card" style={{ maxWidth: 560 }}>
-          {error && <div className="form-error">{error}</div>}
+          {error && <div className="form-error" role="alert">{error}</div>}
           <div className="form-group">
-            <label>Age</label>
+            <label htmlFor="edit-age">Age</label>
             <input
+              id="edit-age"
               type="number"
               min="1"
               max="120"
@@ -86,8 +87,9 @@ function EditProfile() {
             />
           </div>
           <div className="form-group">
-            <label>Hostel Name</label>
+            <label htmlFor="edit-hostelName">Hostel Name</label>
             <input
+              id="edit-hostelName"
               type="text"
               value={form.hostelName}
               onChange={(e) => setForm((f) => ({ ...f, hostelName: e.target.value }))}
@@ -95,8 +97,9 @@ function EditProfile() {
             />
           </div>
           <div className="form-group">
-            <label>Hostel Room</label>
+            <label htmlFor="edit-hostelRoom">Hostel Room</label>
             <input
+              id="edit-hostelRoom"
               type="text"
               value={form.hostelRoom}
               onChange={(e) => setForm((f) => ({ ...f, hostelRoom: e.target.value }))}
@@ -112,8 +115,9 @@ function EditProfile() {
             />
           </div>
           <div className="form-group">
-            <label>Alternate Phone</label>
+            <label htmlFor="edit-altPhone">Alternate Phone</label>
             <input
+              id="edit-altPhone"
               type="tel"
               value={form.altPhone}
               onChange={(e) => setForm((f) => ({ ...f, altPhone: e.target.value }))}

@@ -9,7 +9,6 @@ import StudentDashboard from './pages/StudentDashboard.jsx';
 import DoctorDashboard from './pages/DoctorDashboard.jsx';
 import FacultyDashboard from './pages/FacultyDashboard.jsx';
 import OtherDashboard from './pages/OtherDashboard.jsx';
-import PreviewDashboard from './pages/PreviewDashboard.jsx';
 import BookAppointment from './pages/BookAppointment.jsx';
 import ViewPrescriptions from './pages/ViewPrescriptions.jsx';
 import MedicalCertificates from './pages/MedicalCertificates.jsx';
@@ -17,7 +16,13 @@ import EditProfile from './pages/EditProfile.jsx';
 import ViewAppointments from './pages/ViewAppointments.jsx';
 import SetAvailability from './pages/SetAvailability.jsx';
 import WritePrescription from './pages/WritePrescription.jsx';
+import CreateReferral from './pages/CreateReferral.jsx';
+import ViewReferrals from './pages/ViewReferrals.jsx';
 import AdminDashboard from './pages/AdminDashboard.jsx';
+import PharmacyDashboard from './pages/PharmacyDashboard.jsx';
+import PharmacyPrescriptions from './pages/PharmacyPrescriptions.jsx';
+import DoctorCertificates from './pages/DoctorCertificates.jsx';
+import DoctorAmbulance from './pages/DoctorAmbulance.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import NotFound from './pages/NotFound.jsx';
@@ -40,7 +45,6 @@ function AppContent() {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/preview/:role" element={<PreviewDashboard />} />
       <Route path="/dashboard" element={<DashboardRedirect />} />
       <Route path="/dashboard/student" element={
         <ProtectedRoute user={user}>
@@ -66,6 +70,16 @@ function AppContent() {
         <AdminRoute user={user}>
           <AdminDashboard />
         </AdminRoute>
+      } />
+      <Route path="/dashboard/pharmacy" element={
+        <ProtectedRoute user={user}>
+          <PharmacyDashboard />
+        </ProtectedRoute>
+      } />
+      <Route path="/dashboard/pharmacy/prescriptions" element={
+        <ProtectedRoute user={user}>
+          <PharmacyPrescriptions />
+        </ProtectedRoute>
       } />
       <Route path="/appointments/book" element={
         <ProtectedRoute user={user}>
@@ -100,6 +114,26 @@ function AppContent() {
       <Route path="/dashboard/doctor/prescriptions/write" element={
         <ProtectedRoute user={user}>
           <WritePrescription />
+        </ProtectedRoute>
+      } />
+      <Route path="/dashboard/doctor/referrals/create" element={
+        <ProtectedRoute user={user}>
+          <CreateReferral />
+        </ProtectedRoute>
+      } />
+      <Route path="/dashboard/doctor/certificates" element={
+        <ProtectedRoute user={user}>
+          <DoctorCertificates />
+        </ProtectedRoute>
+      } />
+      <Route path="/dashboard/doctor/ambulance" element={
+        <ProtectedRoute user={user}>
+          <DoctorAmbulance />
+        </ProtectedRoute>
+      } />
+      <Route path="/referrals" element={
+        <ProtectedRoute user={user}>
+          <ViewReferrals />
         </ProtectedRoute>
       } />
       <Route path="*" element={<NotFound />} />

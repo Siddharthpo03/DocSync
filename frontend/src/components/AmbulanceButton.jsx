@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
+import { AuthContext } from '../context/AuthContext.jsx';
+import { ambulanceService } from '../services/api';
 import '../styles/AmbulanceButton.css';
 
-function AmbulanceButton() {
+function AmbulanceButton({ onRequestCreated }) {
+  const { user } = useContext(AuthContext);
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
     name: '',
@@ -10,53 +13,68 @@ function AmbulanceButton() {
     emergency: 'Yes'
   });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e) => {
+  const openModal = () => {
+    setFormData({
+      name: user?.name || '',
+      phone: user?.phone || '',
+      location: '',
+      emergency: 'Yes'
+    });
+    setError('');
+    setSubmitted(false);
+    setShowModal(true);
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // In a real app, this would send to backend
-    console.log('Ambulance Request:', formData);
-    setSubmitted(true);
-    
-    // Reset and close modal after 3 seconds
-    setTimeout(() => {
-      setShowModal(false);
-      setSubmitted(false);
-      setFormData({
-        name: '',
-        phone: '',
-        location: '',
-        emergency: 'Yes'
-      });
-    }, 3000);
+    setSubmitting(true);
+    setError('');
+    try {
+      const res = await ambulanceService.create(formData);
+      setSubmitted(true);
+      if (onRequestCreated) onRequestCreated(res.data?.request);
+      setTimeout(() => {
+        setShowModal(false);
+        setSubmitted(false);
+      }, 3000);
+    } catch (err) {
+      if (err.response?.status === 401) {
+        setError('Please log in to request an ambulance online, or call 108 / 0870-2462099 directly.');
+      } else {
+        setError(err.response?.data?.message || 'Failed to request ambulance. Please call 108 directly.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <>
-      {/* Floating Ambulance Button */}
-      <button 
+      <button
         className="ambulance-btn"
-        onClick={() => setShowModal(true)}
-        title="Request Ambulance"
+        onClick={openModal}
+        title="Emergency · Ambulance 108"
       >
         <span className="ambulance-icon">🚑</span>
-        <span className="ambulance-text">Ambulance</span>
+        <span className="ambulance-text">Emergency 108</span>
       </button>
 
-      {/* Modal Overlay */}
       {showModal && (
         <div className="ambulance-modal-overlay" onClick={() => setShowModal(false)}>
           <div className="ambulance-modal" onClick={(e) => e.stopPropagation()}>
-            <button 
+            <button
               className="modal-close"
               onClick={() => setShowModal(false)}
+              aria-label="Close"
+              type="button"
             >
               ×
             </button>
@@ -66,20 +84,22 @@ function AmbulanceButton() {
                 <div className="success-icon">✓</div>
                 <h2>Ambulance Requested!</h2>
                 <p>Our ambulance is on the way.</p>
-                <p className="emergency-number">Emergency: <strong>100</strong></p>
+                <p className="emergency-number">Emergency: <strong>108</strong></p>
                 <p className="dispatch-center">Expected arrival: 5-10 minutes</p>
               </div>
             ) : (
               <>
                 <h2>Request Ambulance</h2>
-                <p className="ambulance-subtitle">Fill in your details and we'll send an ambulance immediately</p>
-                
+                <p className="ambulance-subtitle">Fill in your details and we&apos;ll send an ambulance immediately</p>
+
+                {error && <div className="ambulance-error" role="alert">{error}</div>}
+
                 <form onSubmit={handleSubmit}>
                   <div className="form-group">
-                    <label htmlFor="name">Full Name *</label>
+                    <label htmlFor="amb-name">Full Name *</label>
                     <input
                       type="text"
-                      id="name"
+                      id="amb-name"
                       name="name"
                       value={formData.name}
                       onChange={handleInputChange}
@@ -89,10 +109,10 @@ function AmbulanceButton() {
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="phone">Phone Number *</label>
+                    <label htmlFor="amb-phone">Phone Number *</label>
                     <input
                       type="tel"
-                      id="phone"
+                      id="amb-phone"
                       name="phone"
                       value={formData.phone}
                       onChange={handleInputChange}
@@ -102,10 +122,10 @@ function AmbulanceButton() {
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="location">Current Location *</label>
+                    <label htmlFor="amb-location">Current Location *</label>
                     <input
                       type="text"
-                      id="location"
+                      id="amb-location"
                       name="location"
                       value={formData.location}
                       onChange={handleInputChange}
@@ -115,9 +135,9 @@ function AmbulanceButton() {
                   </div>
 
                   <div className="form-group">
-                    <label htmlFor="emergency">Is this an emergency? *</label>
+                    <label htmlFor="amb-emergency">Is this an emergency? *</label>
                     <select
-                      id="emergency"
+                      id="amb-emergency"
                       name="emergency"
                       value={formData.emergency}
                       onChange={handleInputChange}
@@ -128,14 +148,15 @@ function AmbulanceButton() {
                     </select>
                   </div>
 
-                  <button type="submit" className="btn-request">
-                    🚑 Request Ambulance Now
+                  <button type="submit" className="btn-request" disabled={submitting}>
+                    {submitting ? 'Requesting...' : '🚑 Request Ambulance Now'}
                   </button>
                 </form>
 
                 <div className="ambulance-info">
-                  <p><strong>Direct Emergency Line:</strong> 100</p>
-                  <p><strong>Dispensary Hotline:</strong> +91-XXXXX-XXXXX</p>
+                  <p><strong>Direct Emergency Line:</strong> 108</p>
+                  <p><strong>Dispensary Phone:</strong> 0870-2462099</p>
+                  <p><strong>Dispensary Hotline:</strong> +91-9491065006</p>
                 </div>
               </>
             )}

@@ -55,11 +55,12 @@ function ViewPrescriptions() {
                 {p.notes && <p className="list-card-notes">{p.notes}</p>}
                 {p.medicines?.length > 0 && (
                   <ul className="medicine-list">
-                    {p.medicines.map((m, i) => (
-                      <li key={i}>
-                        {m.name || m.medicineName || 'Medicine'} {m.dosage && `— ${m.dosage}`}
-                      </li>
-                    ))}
+                    {p.medicines.map((m, i) => {
+                      const name = m.name || m.medicineName || 'Medicine';
+                      const tabs = m.dosage ? ` — ${m.dosage} tablet${m.dosage === '1' ? '' : 's'}` : '';
+                      const days = m.duration ? ` (${m.duration} day${m.duration === '1' ? '' : 's'})` : '';
+                      return <li key={i}>{name}{tabs}{days}</li>;
+                    })}
                   </ul>
                 )}
                 {p.sentToPharmacy && <span className="badge-sent">Sent to pharmacy</span>}

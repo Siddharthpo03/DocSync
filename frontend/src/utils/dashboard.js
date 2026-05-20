@@ -4,7 +4,8 @@ export function getDashboardPath(role) {
     doctor: '/dashboard/doctor',
     faculty: '/dashboard/faculty',
     other: '/dashboard/other',
-    admin: '/dashboard/admin'
+    admin: '/dashboard/admin',
+    pharmacy: '/dashboard/pharmacy'
   };
   return paths[role] || '/dashboard/student';
 }
